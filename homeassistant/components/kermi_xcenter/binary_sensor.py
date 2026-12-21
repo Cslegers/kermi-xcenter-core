@@ -14,7 +14,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from .coordinator import KermiConfigEntry, KermiCoordinator
-from .entity import KermiEntity
+from .entity import HEATING_CIRCUIT, HOT_WATER, KermiEntity, module_serves
 
 #: How far apart the feed-in value and register 301 must be to count, in watts.
 PV_FEED_MISMATCH_THRESHOLD = 100
@@ -31,12 +31,14 @@ class KermiBinarySensorDescription(BinarySensorEntityDescription):
     module: str
     component: str
     attribute: str
+    serves: str | None = None
+    """Create the sensor only where its module serves this function."""
 
 
 BINARY_SENSORS: tuple[KermiBinarySensorDescription, ...] = (
     KermiBinarySensorDescription(
         key="heat_pump_status_alarm",
-        name="Alarm",
+        translation_key="alarm",
         module="heat_pump",
         component="status",
         attribute="alarm",
@@ -44,7 +46,7 @@ BINARY_SENSORS: tuple[KermiBinarySensorDescription, ...] = (
     ),
     KermiBinarySensorDescription(
         key="heat_pump_pv_modulation_active",
-        name="Photovoltaic modulation",
+        translation_key="photovoltaic_modulation",
         module="heat_pump",
         component="pv_modulation",
         attribute="active",
@@ -55,7 +57,7 @@ BINARY_SENSORS: tuple[KermiBinarySensorDescription, ...] = (
 
 PV_FEED_MISMATCH = BinarySensorEntityDescription(
     key="pv_feed_mismatch",
-    name="Photovoltaic feed-in mismatch",
+    translation_key="photovoltaic_feed_in_mismatch",
     device_class=BinarySensorDeviceClass.PROBLEM,
     entity_category=EntityCategory.DIAGNOSTIC,
 )
@@ -66,17 +68,14 @@ def _circuit_flags(module: str) -> tuple[KermiBinarySensorDescription, ...]:
     return tuple(
         KermiBinarySensorDescription(
             key=f"{module}_heating_circuit_{attribute}",
-            name=name,
+            translation_key=attribute,
             module=module,
             component="heating_circuit",
             attribute=attribute,
             device_class=BinarySensorDeviceClass.RUNNING,
             entity_category=EntityCategory.DIAGNOSTIC,
         )
-        for attribute, name in (
-            ("summer_mode", "Summer mode"),
-            ("cooling_mode", "Cooling mode"),
-        )
+        for attribute in ("summer_mode", "cooling_mode")
     )
 
 
@@ -92,6 +91,7 @@ def _added_flags(module: str) -> tuple[KermiBinarySensorDescription, ...]:
             module=module,
             component="hot_water",
             attribute="boost_active",
+            serves=HOT_WATER,
             device_class=BinarySensorDeviceClass.RUNNING,
             entity_category=EntityCategory.DIAGNOSTIC,
             entity_registry_enabled_default=False,
@@ -108,6 +108,7 @@ HOT_WATER_CIRCUIT_FLAGS: tuple[KermiBinarySensorDescription, ...] = tuple(
         module="storage_hot_water",
         component="heating_circuit",
         attribute=attribute,
+        serves=HEATING_CIRCUIT,
         device_class=BinarySensorDeviceClass.RUNNING,
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
@@ -131,12 +132,16 @@ async def async_setup_entry(
         *_added_flags("storage_hot_water"),
         *HOT_WATER_CIRCUIT_FLAGS,
     ]
+    device = coordinator.device
     async_add_entities(
         KermiBinarySensor(coordinator, description)
         for description in descriptions
-        if getattr(coordinator.device, description.module, None) is not None
+        if getattr(device, description.module, None) is not None
+        and (
+            description.serves is None
+            or module_serves(device, description.module, description.serves)
+        )
     )
-    device = coordinator.device
     if device.heat_pump is not None and device.pv_feed is not None:
         async_add_entities([KermiPvFeedMismatchBinarySensor(coordinator)])
 

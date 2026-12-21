@@ -5,7 +5,7 @@ entities; what remains here is read-only.
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import IntEnum
 from typing import Any
 
@@ -47,7 +47,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import KermiConfigEntry, KermiCoordinator
-from .entity import KermiEntity, KermiWebEntity
+from .entity import (
+    HEATING_CIRCUIT,
+    HOT_WATER,
+    KermiEntity,
+    KermiWebEntity,
+    module_serves,
+)
 from .web import KermiWebCoordinator
 
 _STATE_OPTIONS = [state.name.lower() for state in HeatPumpStatus]
@@ -65,20 +71,30 @@ class KermiSensorDescription(SensorEntityDescription):
     module: str
     component: str
     attribute: str
+    serves: str | None = None
+    """Create the sensor only where its module serves this function."""
+    value_serves: str | None = None
+    """Report unknown where its module does not serve this function."""
+
+
+def _serving(
+    function: str, descriptions: tuple[KermiSensorDescription, ...]
+) -> tuple[KermiSensorDescription, ...]:
+    return tuple(replace(d, serves=function) for d in descriptions)
 
 
 def _temperature(
     module: str,
     component: str,
     attribute: str,
-    name: str,
+    translation_key: str,
     *,
     enabled: bool = True,
     diagnostic: bool = True,
 ) -> KermiSensorDescription:
     return KermiSensorDescription(
         key=f"{module}_{component}_{attribute}",
-        name=name,
+        translation_key=translation_key,
         module=module,
         component=component,
         attribute=attribute,
@@ -91,11 +107,16 @@ def _temperature(
 
 
 def _power(
-    module: str, component: str, attribute: str, name: str, *, enabled: bool = True
+    module: str,
+    component: str,
+    attribute: str,
+    translation_key: str,
+    *,
+    enabled: bool = True,
 ) -> KermiSensorDescription:
     return KermiSensorDescription(
         key=f"{module}_{component}_{attribute}",
-        name=name,
+        translation_key=translation_key,
         module=module,
         component=component,
         attribute=attribute,
@@ -108,12 +129,17 @@ def _power(
 
 
 def _cop(
-    module: str, component: str, attribute: str, name: str, *, enabled: bool = True
+    module: str,
+    component: str,
+    attribute: str,
+    translation_key: str,
+    *,
+    enabled: bool = True,
 ) -> KermiSensorDescription:
     """A coefficient of performance: a ratio, so no unit and no device class."""
     return KermiSensorDescription(
         key=f"{module}_{component}_{attribute}",
-        name=name,
+        translation_key=translation_key,
         module=module,
         component=component,
         attribute=attribute,
@@ -124,11 +150,11 @@ def _cop(
 
 
 def _hours(
-    module: str, component: str, attribute: str, name: str
+    module: str, component: str, attribute: str, translation_key: str
 ) -> KermiSensorDescription:
     return KermiSensorDescription(
         key=f"{module}_{component}_{attribute}",
-        name=name,
+        translation_key=translation_key,
         module=module,
         component=component,
         attribute=attribute,
@@ -144,16 +170,20 @@ HEAT_PUMP: tuple[KermiSensorDescription, ...] = (
         "heat_pump",
         "energy_source",
         "outdoor_temperature",
-        "Outdoor temperature",
+        "outdoor_temperature",
         diagnostic=False,
     ),
-    _temperature("heat_pump", "energy_source", "exit_temperature", "Source outlet"),
-    _temperature("heat_pump", "energy_source", "inlet_temperature", "Source inlet"),
-    _temperature("heat_pump", "charging_circuit", "flow_temperature", "Flow"),
-    _temperature("heat_pump", "charging_circuit", "return_temperature", "Return"),
+    _temperature("heat_pump", "energy_source", "exit_temperature", "source_outlet"),
+    _temperature("heat_pump", "energy_source", "inlet_temperature", "source_inlet"),
+    _temperature(
+        "heat_pump", "charging_circuit", "flow_temperature", "flow_temperature"
+    ),
+    _temperature(
+        "heat_pump", "charging_circuit", "return_temperature", "return_temperature"
+    ),
     KermiSensorDescription(
         key="heat_pump_charging_circuit_flow_rate",
-        name="Flow rate",
+        translation_key="flow_rate",
         module="heat_pump",
         component="charging_circuit",
         attribute="flow_rate",
@@ -162,65 +192,65 @@ HEAT_PUMP: tuple[KermiSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=1,
     ),
-    _cop("heat_pump", "power", "cop", "COP"),
-    _cop("heat_pump", "power", "cop_heating", "COP heating", enabled=False),
-    _cop("heat_pump", "power", "cop_hot_water", "COP hot water", enabled=False),
-    _cop("heat_pump", "power", "cop_cooling", "COP cooling", enabled=False),
-    _power("heat_pump", "power", "thermal_power", "Thermal power"),
-    _power("heat_pump", "power", "electrical_power", "Electrical power"),
+    _cop("heat_pump", "power", "cop", "cop"),
+    _cop("heat_pump", "power", "cop_heating", "cop_heating", enabled=False),
+    _cop("heat_pump", "power", "cop_hot_water", "cop_hot_water", enabled=False),
+    _cop("heat_pump", "power", "cop_cooling", "cop_cooling", enabled=False),
+    _power("heat_pump", "power", "thermal_power", "thermal_power"),
+    _power("heat_pump", "power", "electrical_power", "electrical_power"),
     _power(
         "heat_pump",
         "power",
         "thermal_power_heating",
-        "Thermal power heating",
+        "thermal_power_heating",
         enabled=False,
     ),
     _power(
         "heat_pump",
         "power",
         "thermal_power_hot_water",
-        "Thermal power hot water",
+        "thermal_power_hot_water",
         enabled=False,
     ),
     _power(
         "heat_pump",
         "power",
         "thermal_power_cooling",
-        "Thermal power cooling",
+        "thermal_power_cooling",
         enabled=False,
     ),
     _power(
         "heat_pump",
         "power",
         "electrical_power_heating",
-        "Electrical power heating",
+        "electrical_power_heating",
         enabled=False,
     ),
     _power(
         "heat_pump",
         "power",
         "electrical_power_hot_water",
-        "Electrical power hot water",
+        "electrical_power_hot_water",
         enabled=False,
     ),
     _power(
         "heat_pump",
         "power",
         "electrical_power_cooling",
-        "Electrical power cooling",
+        "electrical_power_cooling",
         enabled=False,
     ),
-    _hours("heat_pump", "operating_hours", "compressor", "Compressor run time"),
-    _hours("heat_pump", "operating_hours", "fan", "Fan run time"),
+    _hours("heat_pump", "operating_hours", "compressor", "compressor_run_time"),
+    _hours("heat_pump", "operating_hours", "fan", "fan_run_time"),
     _hours(
         "heat_pump",
         "operating_hours",
         "storage_loading_pump",
-        "Storage pump run time",
+        "storage_pump_run_time",
     ),
     KermiSensorDescription(
         key="heat_pump_status_state",
-        name="State",
+        translation_key="heat_pump_status_state",
         module="heat_pump",
         component="status",
         attribute="state",
@@ -230,29 +260,39 @@ HEAT_PUMP: tuple[KermiSensorDescription, ...] = (
 )
 
 _STORAGE_SENSORS: tuple[tuple[str, str, str], ...] = (
-    ("storage", "heating_temperature", "Heating store"),
-    ("storage", "heating_setpoint", "Heating store setpoint"),
-    ("sensors", "t1", "Sensor T1"),
-    ("sensors", "t2", "Sensor T2"),
-    ("sensors", "t3", "Sensor T3"),
-    ("sensors", "t4", "Sensor T4"),
-    ("sensors", "outdoor_temperature_averaged", "Averaged outdoor temperature"),
+    ("storage", "heating_temperature", "heating_store"),
+    ("storage", "heating_setpoint", "heating_store_setpoint"),
+    ("sensors", "t1", "sensor_t1"),
+    ("sensors", "t2", "sensor_t2"),
+    ("sensors", "t3", "sensor_t3"),
+    ("sensors", "t4", "sensor_t4"),
+    ("sensors", "outdoor_temperature_averaged", "averaged_outdoor_temperature"),
 )
 
 
 def _storage_descriptions(module: str) -> tuple[KermiSensorDescription, ...]:
-    """Build the sensor set for one storage module."""
+    """Build the sensor set for one storage module.
+
+    A module without a heating circuit reads its averaged outdoor temperature
+    as 0 °C; that sensor existed before this was known, so it stays and shows
+    unknown there instead.
+    """
     return (
         *(
-            _temperature(module, component, attribute, name, enabled=False)
-            for component, attribute, name in _STORAGE_SENSORS
+            replace(
+                _temperature(module, component, attribute, key, enabled=False),
+                value_serves=HEATING_CIRCUIT
+                if attribute == "outdoor_temperature_averaged"
+                else None,
+            )
+            for component, attribute, key in _STORAGE_SENSORS
         ),
-        _hours(module, "operating_hours", "circuit_pump", "Circuit pump run time"),
+        _hours(module, "operating_hours", "circuit_pump", "circuit_pump_run_time"),
         _hours(
             module,
             "operating_hours",
             "external_heat_generator",
-            "External heat generator run time",
+            "external_heat_generator_run_time",
         ),
     )
 
@@ -325,51 +365,81 @@ def _circuit_descriptions(module: str) -> tuple[KermiSensorDescription, ...]:
     The climate entity carries these values too, but only as its state and
     attributes; as sensors they are recorded as their own time series.
     """
-    circuit = "heating_circuit"
-    return (
-        _diag_enum(module, circuit, "status", "circuit_status", HeatingCircuitStatus),
-        _diag_temperature(module, circuit, "temperature_actual", "circuit_temperature"),
-        _diag_temperature(module, circuit, "setpoint", "circuit_setpoint"),
-        _diag_enum(
-            module, circuit, "operating_mode", "circuit_operating_mode", OperatingMode
-        ),
-        _diag_enum(
-            module, circuit, "operating_type", "circuit_operating_type", OperatingType
-        ),
-        _diag_enum(module, circuit, "energy_mode", "circuit_energy_mode", EnergyMode),
-        _diag_enum(
-            module,
-            circuit,
-            "season_selection",
-            "circuit_season_selection",
-            SeasonSelection,
+    circuit = HEATING_CIRCUIT
+    return _serving(
+        HEATING_CIRCUIT,
+        (
+            _diag_enum(
+                module, circuit, "status", "circuit_status", HeatingCircuitStatus
+            ),
+            # The circuit's actual and target flow are what the curve produces:
+            # wanted on every installation, so enabled and not diagnostic.
+            replace(
+                _diag_temperature(
+                    module, circuit, "temperature_actual", "circuit_temperature"
+                ),
+                entity_category=None,
+                entity_registry_enabled_default=True,
+            ),
+            replace(
+                _diag_temperature(module, circuit, "setpoint", "circuit_setpoint"),
+                entity_category=None,
+                entity_registry_enabled_default=True,
+            ),
+            _diag_enum(
+                module,
+                circuit,
+                "operating_mode",
+                "circuit_operating_mode",
+                OperatingMode,
+            ),
+            _diag_enum(
+                module,
+                circuit,
+                "operating_type",
+                "circuit_operating_type",
+                OperatingType,
+            ),
+            _diag_enum(
+                module, circuit, "energy_mode", "circuit_energy_mode", EnergyMode
+            ),
+            _diag_enum(
+                module,
+                circuit,
+                "season_selection",
+                "circuit_season_selection",
+                SeasonSelection,
+            ),
         ),
     )
 
 
 def _circuit_settings(module: str) -> tuple[KermiSensorDescription, ...]:
     """Read-only curve offset and thresholds, for a circuit with no numbers."""
-    circuit = "heating_circuit"
-    return (
-        KermiSensorDescription(
-            key=f"{module}_{circuit}_curve_offset",
-            translation_key="circuit_curve_offset",
-            module=module,
-            component=circuit,
-            attribute="curve_offset",
-            native_unit_of_measurement=UnitOfTemperature.KELVIN,
-            suggested_display_precision=1,
-            entity_category=EntityCategory.DIAGNOSTIC,
-            entity_registry_enabled_default=False,
-        ),
-        *(
-            _diag_temperature(module, circuit, attribute, f"circuit_{attribute}")
-            for attribute in (
-                "summer_threshold",
-                "winter_threshold",
-                "cooling_on_threshold",
-                "cooling_off_threshold",
-            )
+    circuit = HEATING_CIRCUIT
+    return _serving(
+        HEATING_CIRCUIT,
+        (
+            KermiSensorDescription(
+                key=f"{module}_{circuit}_curve_offset",
+                translation_key="circuit_curve_offset",
+                module=module,
+                component=circuit,
+                attribute="curve_offset",
+                native_unit_of_measurement=UnitOfTemperature.KELVIN,
+                suggested_display_precision=1,
+                entity_category=EntityCategory.DIAGNOSTIC,
+                entity_registry_enabled_default=False,
+            ),
+            *(
+                _diag_temperature(module, circuit, attribute, f"circuit_{attribute}")
+                for attribute in (
+                    "summer_threshold",
+                    "winter_threshold",
+                    "cooling_on_threshold",
+                    "cooling_off_threshold",
+                )
+            ),
         ),
     )
 
@@ -382,15 +452,25 @@ def _storage_extra_descriptions(module: str) -> tuple[KermiSensorDescription, ..
         _diag_temperature(
             module, "storage", "cooling_setpoint", "cooling_store_setpoint"
         ),
-        _diag_temperature(
-            module, "hot_water", "temperature_actual", "hot_water_temperature"
-        ),
-        _diag_temperature(module, "hot_water", "setpoint", "hot_water_setpoint"),
-        _diag_temperature(
-            module, "hot_water", "constant_setpoint", "hot_water_constant_setpoint"
-        ),
-        _diag_temperature(
-            module, "hot_water", "boost_setpoint", "hot_water_boost_setpoint"
+        *_serving(
+            HOT_WATER,
+            (
+                _diag_temperature(
+                    module, "hot_water", "temperature_actual", "hot_water_temperature"
+                ),
+                _diag_temperature(
+                    module, "hot_water", "setpoint", "hot_water_setpoint"
+                ),
+                _diag_temperature(
+                    module,
+                    "hot_water",
+                    "constant_setpoint",
+                    "hot_water_constant_setpoint",
+                ),
+                _diag_temperature(
+                    module, "hot_water", "boost_setpoint", "hot_water_boost_setpoint"
+                ),
+            ),
         ),
         *_circuit_descriptions(module),
         _diag_enum(
@@ -421,8 +501,18 @@ def _storage_extra_descriptions(module: str) -> tuple[KermiSensorDescription, ..
             "external_heat_generator_hot_water_mode",
             ExternalHeatGeneratorMode,
         ),
-        _diag_temperature(
-            module, "sensors", "outdoor_temperature", "module_outdoor_temperature"
+        # The module's own outdoor input feeds its heating circuit; a module
+        # without one reads 0 °C here.
+        *_serving(
+            HEATING_CIRCUIT,
+            (
+                _diag_temperature(
+                    module,
+                    "sensors",
+                    "outdoor_temperature",
+                    "module_outdoor_temperature",
+                ),
+            ),
         ),
     )
 
@@ -449,7 +539,7 @@ UNIVERSAL: tuple[KermiSensorDescription, ...] = (
 PV_FEED: tuple[KermiSensorDescription, ...] = (
     KermiSensorDescription(
         key="heat_pump_pv_modulation_power",
-        name="Photovoltaic modulation power",
+        translation_key="photovoltaic_modulation_power",
         module="heat_pump",
         component="pv_modulation",
         attribute="power",
@@ -477,10 +567,15 @@ async def async_setup_entry(
         *HOT_WATER_CIRCUIT_SETTINGS,
         *UNIVERSAL,
     ]
+    device = coordinator.device
     async_add_entities(
         KermiSensor(coordinator, description)
         for description in descriptions
-        if getattr(coordinator.device, description.module, None) is not None
+        if getattr(device, description.module, None) is not None
+        and (
+            description.serves is None
+            or module_serves(device, description.module, description.serves)
+        )
     )
     if coordinator.web is not None:
         async_add_entities(
@@ -542,7 +637,12 @@ class KermiSensor(KermiEntity, SensorEntity):
         """
         if self._uses_web_power and (web_value := self._web_power()) is not None:
             return web_value
-        value = self._value(self.entity_description.attribute)
+        description = self.entity_description
+        if description.value_serves is not None and not module_serves(
+            self.coordinator.device, description.module, description.value_serves
+        ):
+            return None
+        value = self._value(description.attribute)
         if isinstance(value, IntEnum):
             return value.name.lower()
         return value
@@ -557,6 +657,8 @@ class KermiWebSensorDescription(SensorEntityDescription):
 
     module: str
     value_fn: Callable[[WebReading], Any]
+    available_fn: Callable[[WebReading], bool] | None = None
+    """When set, the sensor is unavailable while this returns False."""
 
 
 def _web_enum(value: IntEnum | None) -> str | None:
@@ -604,6 +706,26 @@ def _web_temperature(
     )
 
 
+def _web_power(attribute: str, *, enabled: bool = False) -> KermiWebSensorDescription:
+    """A heat pump power figure at the web interface's 0.01 kW resolution.
+
+    Separate entities from the Modbus power sensors, which keep their own
+    (truncated) values and statistics.
+    """
+    return KermiWebSensorDescription(
+        key=f"web_{attribute}",
+        translation_key=f"web_{attribute}",
+        module="heat_pump",
+        value_fn=lambda reading: getattr(reading, attribute),
+        device_class=SensorDeviceClass.POWER,
+        native_unit_of_measurement=UnitOfPower.KILO_WATT,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        entity_category=None if enabled else EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=enabled,
+    )
+
+
 # The values the analysis phase is about are enabled and not diagnostic; they
 # exist only once the web part is switched on, which is itself the opt-in.
 WEB_SENSORS: tuple[KermiWebSensorDescription, ...] = (
@@ -633,6 +755,8 @@ WEB_SENSORS: tuple[KermiWebSensorDescription, ...] = (
         device_class=SensorDeviceClass.ENUM,
         options=_options(CompressorBlockState),
     ),
+    # Reads 0 bar, shown as unknown, on controllers without the pressure
+    # input, so it starts disabled.
     KermiWebSensorDescription(
         key="web_charging_circuit_pressure",
         translation_key="web_charging_circuit_pressure",
@@ -642,6 +766,8 @@ WEB_SENSORS: tuple[KermiWebSensorDescription, ...] = (
         native_unit_of_measurement=UnitOfPressure.BAR,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=2,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
     ),
     KermiWebSensorDescription(
         key="web_alarm_level",
@@ -657,14 +783,36 @@ WEB_SENSORS: tuple[KermiWebSensorDescription, ...] = (
     _web_temperature(
         "web_fixed_setpoint_cooling", lambda reading: reading.fixed_setpoint_cooling
     ),
-    _web_temperature(
-        "web_season_outdoor_temperature",
-        lambda reading: reading.season_outdoor_temperature,
+    # The long-term average the season changeover decides on (not the one the
+    # heating curve follows): enabled, as it explains when heating starts.
+    replace(
+        _web_temperature(
+            "web_season_outdoor_temperature",
+            lambda reading: reading.season_outdoor_temperature,
+        ),
+        entity_category=None,
+        entity_registry_enabled_default=True,
     ),
     _web_temperature(
         "web_error_setpoint_heating", lambda reading: reading.error_setpoint_heating
     ),
     *_curve_descriptions(cooling=True, enabled=False),
+    _web_power("electrical_power", enabled=True),
+    _web_power("thermal_power", enabled=True),
+    *(
+        _web_power(f"{kind}_power_{mode}")
+        for kind in ("electrical", "thermal")
+        for mode in ("heating", "hot_water", "cooling")
+    ),
+    KermiWebSensorDescription(
+        key="web_cop",
+        translation_key="web_cop",
+        module="heat_pump",
+        value_fn=lambda reading: reading.cop,
+        available_fn=lambda reading: reading.cop is not None,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+    ),
 )
 
 
@@ -678,6 +826,18 @@ class KermiWebSensor(KermiWebEntity, SensorEntity):
     ) -> None:
         """Initialize the sensor."""
         super().__init__(coordinator, description, description.module)
+
+    @property
+    def available(self) -> bool:
+        """Also unavailable while the description says the value means nothing.
+
+        The COP is: below 0.2 kW electrical the ratio is noise.
+        """
+        available_fn = self.entity_description.available_fn
+        if not super().available:
+            return False
+        reading = self.coordinator.data
+        return available_fn is None or (reading is not None and available_fn(reading))
 
     @property
     def native_value(self) -> Any:

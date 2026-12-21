@@ -15,6 +15,7 @@ from modbus_connection import ModbusProtocolError
 from modbus_connection.mock import MockModbusConnection
 import pytest
 
+from homeassistant.components.kermi_xcenter import binary_sensor, number, sensor
 from homeassistant.components.kermi_xcenter.binary_sensor import (
     HOT_WATER_CIRCUIT_FLAGS,
     _added_flags,
@@ -28,11 +29,21 @@ from homeassistant.components.kermi_xcenter.sensor import (
 from homeassistant.const import CONF_HOST, CONF_PORT, STATE_UNKNOWN, EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers.typing import UNDEFINED
 from tests.common import MockConfigEntry
 
 COMPONENT = (
     Path(__file__).resolve().parents[3] / "homeassistant" / "components" / DOMAIN
 )
+
+
+def _translation_file(language: str) -> Path:
+    """English is the component's strings.json; German sits at the repo root."""
+    if language == "en":
+        return COMPONENT / "strings.json"
+    return COMPONENT.parents[2] / "translations" / f"{language}.json"
+
+
 UNFITTED = 0xD8F1
 
 CAPTURE: dict[int, dict[int, int]] = {
@@ -149,7 +160,7 @@ EXPECTED: dict[tuple[str, str], str] = {
     # Heating storage module (unit 50).
     ("sensor", "storage_heating_storage_cooling_temperature"): "0.0",
     ("sensor", "storage_heating_storage_cooling_setpoint"): "0.0",
-    ("sensor", "storage_heating_hot_water_temperature_actual"): "0.0",
+    ("sensor", "storage_heating_hot_water_temperature_actual"): "45.5",
     ("sensor", "storage_heating_hot_water_setpoint"): "0.0",
     ("sensor", "storage_heating_hot_water_constant_setpoint"): "48.0",
     ("sensor", "storage_heating_hot_water_boost_setpoint"): "50.0",
@@ -178,7 +189,7 @@ EXPECTED: dict[tuple[str, str], str] = {
     ("sensor", "storage_hot_water_hot_water_constant_setpoint"): "48.0",
     ("sensor", "storage_hot_water_hot_water_boost_setpoint"): "50.0",
     ("sensor", "storage_hot_water_heating_circuit_status"): "safety_state",
-    ("sensor", "storage_hot_water_heating_circuit_temperature_actual"): "0.0",
+    ("sensor", "storage_hot_water_heating_circuit_temperature_actual"): "30.0",
     ("sensor", "storage_hot_water_heating_circuit_setpoint"): "35.0",
     ("sensor", "storage_hot_water_heating_circuit_operating_mode"): "off",
     ("sensor", "storage_hot_water_heating_circuit_operating_type"): "auto",
@@ -205,6 +216,43 @@ EXPECTED: dict[tuple[str, str], str] = {
     ("binary_sensor", "storage_hot_water_heating_circuit_cooling_mode"): "off",
 }
 
+# On the capture as recorded, unit 50 runs no hot water tank (its hot water
+# block reads 0 °C) and unit 51 no heating circuit (its flow reads 0 °C). These
+# entities are not created there; the table above reads them from a bus where
+# every module serves both, see ``_bus(serve_all=True)``.
+NOT_SERVED: set[tuple[str, str]] = {
+    ("sensor", "storage_heating_hot_water_temperature_actual"),
+    ("sensor", "storage_heating_hot_water_setpoint"),
+    ("sensor", "storage_heating_hot_water_constant_setpoint"),
+    ("sensor", "storage_heating_hot_water_boost_setpoint"),
+    ("binary_sensor", "storage_heating_hot_water_boost_active"),
+    ("sensor", "storage_hot_water_heating_circuit_status"),
+    ("sensor", "storage_hot_water_heating_circuit_temperature_actual"),
+    ("sensor", "storage_hot_water_heating_circuit_setpoint"),
+    ("sensor", "storage_hot_water_heating_circuit_operating_mode"),
+    ("sensor", "storage_hot_water_heating_circuit_operating_type"),
+    ("sensor", "storage_hot_water_heating_circuit_energy_mode"),
+    ("sensor", "storage_hot_water_heating_circuit_season_selection"),
+    ("sensor", "storage_hot_water_heating_circuit_curve_offset"),
+    ("sensor", "storage_hot_water_heating_circuit_summer_threshold"),
+    ("sensor", "storage_hot_water_heating_circuit_winter_threshold"),
+    ("sensor", "storage_hot_water_heating_circuit_cooling_on_threshold"),
+    ("sensor", "storage_hot_water_heating_circuit_cooling_off_threshold"),
+    ("sensor", "storage_hot_water_sensors_outdoor_temperature"),
+    ("binary_sensor", "storage_hot_water_heating_circuit_summer_mode"),
+    ("binary_sensor", "storage_hot_water_heating_circuit_cooling_mode"),
+}
+
+# Entities that existed before and duplicated a function on the wrong module:
+# the heating module's water heater and the hot water module's heating circuit.
+REMOVED_DUPLICATES = {"storage_heating_hot_water", "storage_hot_water_heating_circuit"}
+
+# New entities that start enabled: the circuit's actual and target flow.
+ENABLED_BY_DEFAULT = {
+    ("sensor", "storage_heating_heating_circuit_temperature_actual"),
+    ("sensor", "storage_heating_heating_circuit_setpoint"),
+}
+
 EXPECTED_UNIVERSAL: dict[tuple[str, str], str] = {
     ("sensor", "universal_module_heating_circuit_status"): "cooling",
     ("sensor", "universal_module_heating_circuit_temperature_actual"): "21.5",
@@ -228,13 +276,22 @@ BASELINE: dict[str, str] = json.loads(
 )
 
 
-def _bus(*, with_universal: bool = False) -> MockModbusConnection:
-    """Return a mock controller carrying the capture."""
+def _bus(
+    *, with_universal: bool = False, serve_all: bool = False
+) -> MockModbusConnection:
+    """Return a mock controller carrying the capture.
+
+    With *serve_all*, unit 50 also runs a hot water tank and unit 51 a heating
+    circuit, so every new entity exists.
+    """
     connection = MockModbusConnection()
     for unit_id, registers in CAPTURE.items():
         unit = connection.for_unit(unit_id)
         for address, value in registers.items():
             unit.holding[address] = value
+    if serve_all:
+        connection.for_unit(50).holding[100] = 455
+        connection.for_unit(51).holding[151] = 300
     universal = connection.for_unit(30)
     if with_universal:
         for address, value in UNIVERSAL_REGISTERS.items():
@@ -296,7 +353,7 @@ async def test_new_field_reads_capture(
     hass: HomeAssistant, platform_key: tuple[str, str], expected: str
 ) -> None:
     """Each new entity, once enabled, shows its register's decoded value."""
-    entry = await _async_setup(hass, _bus(), enable=[platform_key])
+    entry = await _async_setup(hass, _bus(serve_all=True), enable=[platform_key])
     entity_id = _entity_id(hass, entry, *platform_key)
     assert entity_id is not None
     state = hass.states.get(entity_id)
@@ -338,16 +395,57 @@ async def test_expected_covers_every_new_description() -> None:
 
 
 async def test_new_entities_are_disabled_diagnostics(hass: HomeAssistant) -> None:
-    """Nothing new appears until it is enabled, and all of it is diagnostic."""
+    """New entities start disabled and diagnostic, but for the circuit's flow."""
     entry = await _async_setup(hass, _bus())
     registry = er.async_get(hass)
-    for platform, key in EXPECTED:
+    for platform, key in set(EXPECTED) - NOT_SERVED - ENABLED_BY_DEFAULT:
         entity_id = _entity_id(hass, entry, platform, key)
         assert entity_id is not None, key
         registered = registry.async_get(entity_id)
         assert registered.disabled_by is er.RegistryEntryDisabler.INTEGRATION, key
         assert registered.entity_category is EntityCategory.DIAGNOSTIC, key
         assert hass.states.get(entity_id) is None, key
+
+
+async def test_circuit_flow_is_enabled_by_default(hass: HomeAssistant) -> None:
+    """The heating circuit's actual and target flow show without opting in."""
+    entry = await _async_setup(hass, _bus())
+    registry = er.async_get(hass)
+    for platform, key in ENABLED_BY_DEFAULT:
+        registered = registry.async_get(_entity_id(hass, entry, platform, key))
+        assert registered.disabled_by is None, key
+        assert registered.entity_category is None, key
+
+
+async def test_unserved_functions_get_no_entities(hass: HomeAssistant) -> None:
+    """Hot water entities only on the tank's module, circuit ones on the circuit's.
+
+    On the live installation unit 50 reports a hot water block at 0 °C and unit
+    51 a heating circuit at 0 °C; neither is used.
+    """
+    entry = await _async_setup(hass, _bus())
+    for platform, key in NOT_SERVED:
+        assert _entity_id(hass, entry, platform, key) is None, key
+    for platform, key in set(EXPECTED) - NOT_SERVED:
+        assert _entity_id(hass, entry, platform, key) is not None, key
+    assert _entity_id(hass, entry, "water_heater", "storage_heating_hot_water") is None
+    assert (
+        _entity_id(hass, entry, "climate", "storage_hot_water_heating_circuit") is None
+    )
+    assert _entity_id(hass, entry, "water_heater", "storage_hot_water_hot_water")
+    assert _entity_id(hass, entry, "climate", "storage_heating_heating_circuit")
+
+
+async def test_averaged_outdoor_unknown_without_circuit(hass: HomeAssistant) -> None:
+    """A module without a heating circuit reads its averaged outdoor value as 0."""
+    keys = [
+        ("sensor", "storage_heating_sensors_outdoor_temperature_averaged"),
+        ("sensor", "storage_hot_water_sensors_outdoor_temperature_averaged"),
+    ]
+    entry = await _async_setup(hass, _bus(), enable=keys)
+    heating, hot_water = (_entity_id(hass, entry, *key) for key in keys)
+    assert hass.states.get(heating).state == "18.0"
+    assert hass.states.get(hot_water).state == STATE_UNKNOWN
 
 
 async def test_universal_entities_absent_without_module(hass: HomeAssistant) -> None:
@@ -368,9 +466,15 @@ async def test_existing_entities_unchanged(hass: HomeAssistant) -> None:
         item.unique_id.removeprefix(f"{entry.entry_id}_"): item.entity_id
         for item in er.async_entries_for_config_entry(registry, entry.entry_id)
     }
-    assert {key: created.get(key) for key in BASELINE} == BASELINE
-    # Every other entity is one this change adds.
-    assert set(created) - set(BASELINE) == {key for _, key in EXPECTED}
+    kept = {
+        key: value for key, value in BASELINE.items() if key not in REMOVED_DUPLICATES
+    }
+    assert {key: created.get(key) for key in kept} == kept
+    assert not REMOVED_DUPLICATES & set(created)
+    # Every other entity is one added since.
+    assert set(created) - set(BASELINE) == {
+        key for _, key in set(EXPECTED) - NOT_SERVED
+    }
 
 
 async def test_module_devices_hang_off_the_heat_pump(hass: HomeAssistant) -> None:
@@ -446,21 +550,61 @@ async def test_new_entities_are_named_in_english(hass: HomeAssistant) -> None:
     assert hass.states.get(setpoint).name == "Heating storage Heating circuit setpoint"
 
 
-def test_every_translation_key_has_a_name() -> None:
-    """Each new description's translation key has an English name."""
-    descriptions = {
+def _keys(tree: dict, prefix: str = "") -> set[str]:
+    keys = set()
+    for key, value in tree.items():
+        path = f"{prefix}{key}"
+        if isinstance(value, dict):
+            keys |= _keys(value, f"{path}.")
+        else:
+            keys.add(path)
+    return keys
+
+
+def _all_descriptions() -> dict[str, list]:
+    """Every entity description of every platform, for any installation."""
+    storage = ("storage_heating", "storage_hot_water")
+    return {
         "sensor": [
-            *_storage_extra_descriptions("storage_heating"),
-            *HOT_WATER_CIRCUIT_SETTINGS,
-            *UNIVERSAL,
+            *sensor.HEAT_PUMP,
+            *sensor.PV_FEED,
+            *(d for m in storage for d in sensor._storage_descriptions(m)),  # noqa: SLF001
+            *(d for m in storage for d in sensor._storage_extra_descriptions(m)),  # noqa: SLF001
+            *sensor.HOT_WATER_CIRCUIT_SETTINGS,
+            *sensor.UNIVERSAL,
+            *sensor.WEB_SENSORS,
         ],
-        "binary_sensor": [*_added_flags("storage_heating"), *HOT_WATER_CIRCUIT_FLAGS],
+        "binary_sensor": [
+            *binary_sensor.BINARY_SENSORS,
+            binary_sensor.PV_FEED_MISMATCH,
+            *binary_sensor._circuit_flags("storage_heating"),  # noqa: SLF001
+            *(d for m in storage for d in binary_sensor._added_flags(m)),  # noqa: SLF001
+            *binary_sensor.HOT_WATER_CIRCUIT_FLAGS,
+        ],
+        "number": [*number.NUMBERS, *number._circuit_descriptions("storage_heating")],  # noqa: SLF001
     }
-    for language in ("en",):
-        strings = json.loads((COMPONENT / "strings.json").read_text())
-        for platform, items in descriptions.items():
-            for description in items:
-                entry = strings["entity"][platform][description.translation_key]
-                assert entry["name"], (language, description.translation_key)
-                for option in description.__dict__.get("options") or ():
-                    assert entry["state"][option], (language, option)
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_every_entity_is_named_by_translation(language: str) -> None:
+    """No entity carries a fixed English name; each key resolves in both languages."""
+    strings = json.loads(_translation_file(language).read_text())
+    for platform, items in _all_descriptions().items():
+        for description in items:
+            assert description.name in (None, UNDEFINED), description.key
+            entry = strings["entity"][platform][description.translation_key]
+            assert entry["name"], (language, description.translation_key)
+            for option in description.__dict__.get("options") or ():
+                assert entry["state"][option], (language, option)
+    for platform, key in (
+        ("climate", "heating_circuit"),
+        ("water_heater", "hot_water"),
+    ):
+        assert strings["entity"][platform][key]["name"]
+    for module in (
+        "storage_heating",
+        "storage_hot_water",
+        "universal_module",
+        "pv_feed",
+    ):
+        assert strings["device"][module]["name"]

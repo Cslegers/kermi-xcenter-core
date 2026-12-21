@@ -26,6 +26,20 @@
       "already_configured": "Gerät ist bereits konfiguriert"
     }
   },
+  "device": {
+    "storage_heating": {
+      "name": "Pufferspeicher"
+    },
+    "storage_hot_water": {
+      "name": "Warmwasserspeicher"
+    },
+    "universal_module": {
+      "name": "Heizkreismodul"
+    },
+    "pv_feed": {
+      "name": "PV-Einspeisung"
+    }
+  },
   "entity": {
     "sensor": {
       "heat_pump_status_state": {
@@ -40,7 +54,8 @@
           "blocked": "Blockiert",
           "utility_lock": "EVU-Sperre",
           "unavailable": "Nicht verfügbar"
-        }
+        },
+        "name": "Betriebszustand"
       },
       "cooling_store": {
         "name": "Kühlspeicher"
@@ -255,10 +270,115 @@
         "name": "Konstanter Sollwert Kühlen"
       },
       "web_season_outdoor_temperature": {
-        "name": "Saison-Außentemperatur"
+        "name": "Außentemperatur Saisonumschaltung"
       },
       "web_error_setpoint_heating": {
-        "name": "Störsollwert Heizen"
+        "name": "Störsollwert Heizen (Notbetrieb)"
+      },
+      "outdoor_temperature": {
+        "name": "Außentemperatur"
+      },
+      "source_outlet": {
+        "name": "Quelle Austritt"
+      },
+      "source_inlet": {
+        "name": "Quelle Eintritt"
+      },
+      "flow_temperature": {
+        "name": "Vorlauf"
+      },
+      "return_temperature": {
+        "name": "Rücklauf"
+      },
+      "flow_rate": {
+        "name": "Durchfluss"
+      },
+      "cop": {
+        "name": "COP"
+      },
+      "cop_heating": {
+        "name": "COP Heizen"
+      },
+      "cop_hot_water": {
+        "name": "COP Warmwasser"
+      },
+      "cop_cooling": {
+        "name": "COP Kühlen"
+      },
+      "thermal_power": {
+        "name": "Thermische Leistung"
+      },
+      "electrical_power": {
+        "name": "Elektrische Leistung"
+      },
+      "thermal_power_heating": {
+        "name": "Thermische Leistung Heizen"
+      },
+      "thermal_power_hot_water": {
+        "name": "Thermische Leistung Warmwasser"
+      },
+      "thermal_power_cooling": {
+        "name": "Thermische Leistung Kühlen"
+      },
+      "electrical_power_heating": {
+        "name": "Elektrische Leistung Heizen"
+      },
+      "electrical_power_hot_water": {
+        "name": "Elektrische Leistung Warmwasser"
+      },
+      "electrical_power_cooling": {
+        "name": "Elektrische Leistung Kühlen"
+      },
+      "compressor_run_time": {
+        "name": "Laufzeit Verdichter"
+      },
+      "fan_run_time": {
+        "name": "Laufzeit Ventilator"
+      },
+      "storage_pump_run_time": {
+        "name": "Laufzeit Speicherladepumpe"
+      },
+      "heating_store": {
+        "name": "Heizspeicher"
+      },
+      "heating_store_setpoint": {
+        "name": "Heizspeicher Sollwert"
+      },
+      "averaged_outdoor_temperature": {
+        "name": "Außentemperatur gemittelt"
+      },
+      "external_heat_generator_run_time": {
+        "name": "Laufzeit externer Wärmeerzeuger"
+      },
+      "photovoltaic_modulation_power": {
+        "name": "PV-Modulationsleistung"
+      },
+      "web_electrical_power": {
+        "name": "Elektrische Leistung (hochaufgelöst)"
+      },
+      "web_thermal_power": {
+        "name": "Thermische Leistung (hochaufgelöst)"
+      },
+      "web_cop": {
+        "name": "COP (hochaufgelöst)"
+      },
+      "web_electrical_power_heating": {
+        "name": "Elektrische Leistung Heizen (hochaufgelöst)"
+      },
+      "web_electrical_power_hot_water": {
+        "name": "Elektrische Leistung Warmwasser (hochaufgelöst)"
+      },
+      "web_electrical_power_cooling": {
+        "name": "Elektrische Leistung Kühlen (hochaufgelöst)"
+      },
+      "web_thermal_power_heating": {
+        "name": "Thermische Leistung Heizen (hochaufgelöst)"
+      },
+      "web_thermal_power_hot_water": {
+        "name": "Thermische Leistung Warmwasser (hochaufgelöst)"
+      },
+      "web_thermal_power_cooling": {
+        "name": "Thermische Leistung Kühlen (hochaufgelöst)"
       }
     },
     "binary_sensor": {
@@ -270,6 +390,54 @@
       },
       "cooling_mode": {
         "name": "Kühlbetrieb"
+      },
+      "alarm": {
+        "name": "Alarm"
+      },
+      "photovoltaic_modulation": {
+        "name": "PV-Modulation"
+      },
+      "photovoltaic_feed_in_mismatch": {
+        "name": "PV-Einspeisung Abweichung"
+      }
+    },
+    "number": {
+      "photovoltaic_surplus": {
+        "name": "PV-Überschuss"
+      },
+      "photovoltaic_modulation_power_target": {
+        "name": "PV-Modulationsleistung Vorgabe"
+      },
+      "photovoltaic_heating_setpoint": {
+        "name": "PV-Sollwert Heizen"
+      },
+      "photovoltaic_hot_water_setpoint": {
+        "name": "PV-Sollwert Warmwasser"
+      },
+      "summer_threshold": {
+        "name": "Sommerbetrieb (Heizen aus)"
+      },
+      "winter_threshold": {
+        "name": "Winterbetrieb (Heizen ein)"
+      },
+      "cooling_on_threshold": {
+        "name": "Kühlbetrieb ein"
+      },
+      "cooling_off_threshold": {
+        "name": "Kühlbetrieb aus"
+      },
+      "curve_offset": {
+        "name": "Parallelverschiebung Heizkurve"
+      }
+    },
+    "climate": {
+      "heating_circuit": {
+        "name": "Heizkreis"
+      }
+    },
+    "water_heater": {
+      "hot_water": {
+        "name": "Warmwasser"
       }
     }
   },
@@ -285,7 +453,7 @@
         },
         "data_description": {
           "web_password": "Das Passwort, mit dem du dich am Webinterface des x-center anmeldest. Leer lassen, um das gespeicherte beizubehalten.",
-          "web_high_resolution_power": "Die Leistungssensoren mit 0,01 kW aus dem Webinterface statt der auf 0,1 kW abgeschnittenen Modbus-Werte melden. Fällt auf Modbus zurück, wenn das Webinterface keinen Wert liefert. Entitäts-IDs und Statistiken bleiben erhalten."
+          "web_high_resolution_power": "Zusätzlich die vorhandenen Leistungssensoren mit 0,01 kW aus dem Webinterface statt der auf 0,1 kW abgeschnittenen Modbus-Werte melden. Fällt auf Modbus zurück, wenn das Webinterface keinen Wert liefert. Entitäts-IDs und Statistiken bleiben erhalten. Die hochaufgelösten Leistungs- und COP-Sensoren gibt es in jedem Fall."
         }
       }
     },

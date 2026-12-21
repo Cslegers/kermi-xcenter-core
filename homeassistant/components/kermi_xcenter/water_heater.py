@@ -19,7 +19,7 @@ from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import KermiConfigEntry, KermiCoordinator
-from .entity import KermiEntity
+from .entity import HOT_WATER, KermiEntity, module_serves
 
 # Modules that can carry a hot water tank.
 HOT_WATER_MODULES = ("storage_hot_water", "storage_heating")
@@ -37,9 +37,9 @@ async def async_setup_entry(
         storage = getattr(coordinator.device, module, None)
         if storage is None:
             continue
-        # A module fitted for heating leaves the hot water block at zero; only
-        # the one actually serving a tank reports a temperature.
-        if storage.hot_water.temperature_actual is None:
+        # A module fitted for heating leaves the hot water block at 0 °C; only
+        # the one actually serving a tank gets a water heater.
+        if not module_serves(coordinator.device, module, HOT_WATER):
             continue
         entities.append(KermiWaterHeater(coordinator, module))
     async_add_entities(entities)
@@ -54,7 +54,7 @@ class KermiWaterHeater(KermiEntity, WaterHeaterEntity):
         WaterHeaterEntityFeature.TARGET_TEMPERATURE
         | WaterHeaterEntityFeature.OPERATION_MODE
     )
-    _attr_name = "Hot water"
+    _attr_translation_key = "hot_water"
     _attr_min_temp = 0
     _attr_max_temp = 85
 

@@ -17,14 +17,21 @@ from .const import DOMAIN
 from .coordinator import KermiConfigEntry, KermiCoordinator
 from .web import KermiWebCoordinator
 
-#: Display name of each module, used for its sub-device.
-MODULE_NAMES: dict[str, str] = {
-    "heat_pump": "Heat pump",
-    "storage_heating": "Heating storage",
-    "storage_hot_water": "Hot water storage",
-    "universal_module": "Heating circuit module",
-    "pv_feed": "Photovoltaic feed-in",
-}
+#: The functions a storage or circuit module may serve.
+HOT_WATER = "hot_water"
+HEATING_CIRCUIT = "heating_circuit"
+
+
+def module_serves(device: Any, module: str, function: str) -> bool:
+    """Whether *module* actually runs *function* on this installation.
+
+    Every storage module reports a hot water block and a heating circuit block,
+    whether it uses them or not; a block it does not use reads 0 °C, which no
+    real tank or flow does. An unfitted sensor reads as None: also not served.
+    """
+    block = getattr(getattr(device, module, None), function, None)
+    temperature = getattr(block, "temperature_actual", None)
+    return temperature is not None and temperature != 0
 
 
 def heat_pump_device_info(entry: ConfigEntry) -> DeviceInfo:
@@ -48,7 +55,7 @@ def module_device_info(entry: KermiConfigEntry, module: str) -> DeviceInfo:
     return DeviceInfo(
         identifiers={(DOMAIN, f"{entry.entry_id}_{module}")},
         manufacturer="Kermi",
-        name=MODULE_NAMES.get(module, module),
+        translation_key=module,
         via_device_id=entry.runtime_data.heat_pump_device_id,
     )
 
