@@ -24,7 +24,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import KermiConfigEntry, KermiCoordinator
-from .entity import KermiEntity
+from .entity import HEATING_CIRCUIT, KermiEntity, module_serves
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -41,7 +41,7 @@ NUMBERS: tuple[KermiNumberDescription, ...] = (
     # module is absent and this entity is never created.
     KermiNumberDescription(
         key="pv_feed_surplus_power",
-        name="Photovoltaic surplus",
+        translation_key="photovoltaic_surplus",
         module="pv_feed",
         component=None,
         attribute="surplus_power",
@@ -55,7 +55,7 @@ NUMBERS: tuple[KermiNumberDescription, ...] = (
     # Register 301 reports differ on scaling; see the module docstring.
     KermiNumberDescription(
         key="heat_pump_pv_modulation_power_target",
-        name="Photovoltaic modulation power target",
+        translation_key="photovoltaic_modulation_power_target",
         module="heat_pump",
         component="pv_modulation",
         attribute="power",
@@ -70,7 +70,7 @@ NUMBERS: tuple[KermiNumberDescription, ...] = (
     ),
     KermiNumberDescription(
         key="heat_pump_pv_heating_setpoint",
-        name="Photovoltaic heating setpoint",
+        translation_key="photovoltaic_heating_setpoint",
         module="heat_pump",
         component="pv_modulation",
         attribute="heating_setpoint",
@@ -84,7 +84,7 @@ NUMBERS: tuple[KermiNumberDescription, ...] = (
     ),
     KermiNumberDescription(
         key="heat_pump_pv_hot_water_setpoint",
-        name="Photovoltaic hot water setpoint",
+        translation_key="photovoltaic_hot_water_setpoint",
         module="heat_pump",
         component="pv_modulation",
         attribute="hot_water_setpoint",
@@ -98,11 +98,11 @@ NUMBERS: tuple[KermiNumberDescription, ...] = (
     ),
 )
 
-_CIRCUIT_NUMBERS: tuple[tuple[str, str, str, float, float], ...] = (
-    ("summer_threshold", "Summer threshold", "°C", 0, 50),
-    ("winter_threshold", "Winter threshold", "°C", 0, 50),
-    ("cooling_on_threshold", "Cooling on threshold", "°C", 0, 50),
-    ("cooling_off_threshold", "Cooling off threshold", "°C", 0, 50),
+_CIRCUIT_NUMBERS: tuple[tuple[str, float, float], ...] = (
+    ("summer_threshold", 0, 50),
+    ("winter_threshold", 0, 50),
+    ("cooling_on_threshold", 0, 50),
+    ("cooling_off_threshold", 0, 50),
 )
 
 
@@ -112,7 +112,7 @@ def _circuit_descriptions(module: str) -> tuple[KermiNumberDescription, ...]:
         *(
             KermiNumberDescription(
                 key=f"{module}_heating_circuit_{attribute}",
-                name=name,
+                translation_key=attribute,
                 module=module,
                 component="heating_circuit",
                 attribute=attribute,
@@ -124,11 +124,11 @@ def _circuit_descriptions(module: str) -> tuple[KermiNumberDescription, ...]:
                 mode=NumberMode.BOX,
                 entity_category=EntityCategory.CONFIG,
             )
-            for attribute, name, _unit, minimum, maximum in _CIRCUIT_NUMBERS
+            for attribute, minimum, maximum in _CIRCUIT_NUMBERS
         ),
         KermiNumberDescription(
             key=f"{module}_heating_circuit_curve_offset",
-            name="Heating curve offset",
+            translation_key="curve_offset",
             module=module,
             component="heating_circuit",
             attribute="curve_offset",
@@ -154,10 +154,16 @@ async def async_setup_entry(
         *_circuit_descriptions("storage_heating"),
         *_circuit_descriptions("universal_module"),
     ]
+    device = coordinator.device
     async_add_entities(
         KermiNumber(coordinator, description)
         for description in descriptions
-        if getattr(coordinator.device, description.module, None) is not None
+        if getattr(device, description.module, None) is not None
+        # A circuit's settings only where the module runs that circuit.
+        and (
+            description.component != HEATING_CIRCUIT
+            or module_serves(device, description.module, HEATING_CIRCUIT)
+        )
     )
 
 

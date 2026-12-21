@@ -6,7 +6,9 @@ device resolution and decoding are exercised too. Modbus runs on the same mock
 bus as the other tests. "pw-test" is not a real password.
 """
 
+import json
 import logging
+from pathlib import Path
 from typing import Any, ClassVar
 from unittest.mock import patch
 
@@ -23,6 +25,7 @@ from modbus_connection.mock import MockModbusConnection
 import pytest
 import voluptuous as vol
 
+from homeassistant.components.kermi_xcenter import diagnostics
 from homeassistant.components.kermi_xcenter.const import (
     CONF_WEB_ENABLED,
     CONF_WEB_HIGH_RESOLUTION_POWER,
@@ -35,16 +38,35 @@ from homeassistant.components.kermi_xcenter.const import (
 )
 from homeassistant.components.kermi_xcenter.sensor import WEB_SENSORS
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import CONF_HOST, CONF_PORT, STATE_UNAVAILABLE, EntityCategory
+from homeassistant.const import (
+    CONF_HOST,
+    CONF_PORT,
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
+    EntityCategory,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from tests.common import MockConfigEntry
 
+COMPONENT = (
+    Path(__file__).resolve().parents[3] / "homeassistant" / "components" / DOMAIN
+)
+
+
+def _translation_file(language: str) -> Path:
+    """English is the component's strings.json; German sits at the repo root."""
+    if language == "en":
+        return COMPONENT / "strings.json"
+    return COMPONENT.parents[2] / "translations" / f"{language}.json"
+
+
 PASSWORD = "pw-test"
 HEAT_PUMP_ID = "id-40"
 CIRCUIT_ID = "id-50"
-WEB_SENSOR_COUNT = 23  # 1 + 9 curve + 4 + 4 + 5 cooling curve
+# 1 mode + 9 curve + 4 + 4 + 5 cooling curve + 8 power + 1 COP
+WEB_SENSOR_COUNT = 32
 MIN_WEB_POLL_SECONDS = 10
 HEATING_CURVE = (38.0, 36.0, 34.0, 32.0, 30.5, 29.0, 27.0, 25.0, 23.0)
 
@@ -70,6 +92,9 @@ MODBUS: dict[int, dict[int, int]] = {
     },
 }
 MODBUS[51] = dict(MODBUS[50])
+# Unit 50 runs the heating circuit (flow 30 °C), unit 51 the tank (48 °C).
+MODBUS[50][151] = 300
+MODBUS[51][100] = 480
 
 
 def _web_values() -> dict[tuple[str, str], Any]:
@@ -251,8 +276,10 @@ EXPECTED_WEB = {
     "web_heating_curve_20": "23.0",
     "web_mixer_position": "61.0",
     "web_compressor_block_state": "low_flow",
-    "web_charging_circuit_pressure": "1.4",
     "web_alarm_level": "warning",
+    "web_electrical_power": "0.97",
+    "web_thermal_power": "4.65",
+    "web_season_outdoor_temperature": "4.716547",
 }
 
 
@@ -571,3 +598,126 @@ async def test_options_form_never_shows_the_password(
         if key == CONF_WEB_PASSWORD:
             assert key.default is vol.UNDEFINED
             assert not (key.description or {}).get("suggested_value")
+
+
+# -- v1.1 --------------------------------------------------------------------
+
+
+async def _async_setup_enabled(
+    hass: HomeAssistant, bus: MockModbusConnection, keys: list[str]
+) -> MockConfigEntry:
+    """Set up with the web part on and *keys* enabled from the start."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={CONF_HOST: "192.0.2.1", CONF_PORT: 502, **DEFAULT_UNIT_IDS},
+        options=WEB_ON,
+        unique_id="192.0.2.1_502",
+    )
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    for key in keys:
+        registry.async_get_or_create(
+            "sensor",
+            DOMAIN,
+            f"{entry.entry_id}_{key}",
+            config_entry=entry,
+            disabled_by=None,
+        )
+    with patch(
+        "homeassistant.components.kermi_xcenter.async_get_unit",
+        side_effect=lambda _hass, _entry, _params, unit_id: bus.for_unit(unit_id),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    return entry
+
+
+@pytest.mark.parametrize(("raw", "expected"), [(1.4, "1.4"), (0, STATE_UNKNOWN)])
+async def test_pressure_zero_is_unknown(
+    hass: HomeAssistant,
+    bus: MockModbusConnection,
+    fake_web: type[FakeWebClient],
+    raw: float,
+    expected: str,
+) -> None:
+    """0 bar is no reading, never a fake empty system; the sensor starts off."""
+    fake_web.values[(HEAT_PUMP_ID, web_client.DP_CHARGING_CIRCUIT_PRESSURE)] = raw
+    entry = await _async_setup_enabled(hass, bus, ["web_charging_circuit_pressure"])
+    assert _state(hass, entry, "web_charging_circuit_pressure") == expected
+    default = next(d for d in WEB_SENSORS if d.key == "web_charging_circuit_pressure")
+    assert default.entity_registry_enabled_default is False
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"), [(0, "none"), ("0", "none"), (3, "return_high_heating")]
+)
+async def test_compressor_block_state(
+    hass: HomeAssistant,
+    bus: MockModbusConnection,
+    fake_web: type[FakeWebClient],
+    raw: Any,
+    expected: str,
+) -> None:
+    """0 is "not blocked", the idle value, not unknown."""
+    fake_web.values[(HEAT_PUMP_ID, web_client.DP_COMPRESSOR_BLOCK_STATE)] = raw
+    entry = await _async_setup(hass, bus, WEB_ON)
+    assert _state(hass, entry, "web_compressor_block_state") == expected
+
+
+def test_compressor_block_idle_is_german_nicht_blockiert() -> None:
+    """The idle state reads "Nicht blockiert" on a German installation."""
+    german = json.loads(_translation_file("de").read_text(encoding="utf-8"))
+    states = german["entity"]["sensor"]["web_compressor_block_state"]["state"]
+    assert states["none"] == "Nicht blockiert"
+
+
+async def test_high_resolution_cop(
+    hass: HomeAssistant, bus: MockModbusConnection
+) -> None:
+    """COP from the two-decimal web values: 4.65 / 0.97."""
+    entry = await _async_setup(hass, bus, WEB_ON)
+    assert float(_state(hass, entry, "web_cop")) == pytest.approx(4.65 / 0.97)
+    # The Modbus COP is untouched.
+    assert _state(hass, entry, "heat_pump_power_cop") == "0.0"
+
+
+async def test_high_resolution_cop_unavailable_at_low_power(
+    hass: HomeAssistant, bus: MockModbusConnection, fake_web: type[FakeWebClient]
+) -> None:
+    """Below 0.2 kW electrical the ratio means nothing."""
+    fake_web.values[(HEAT_PUMP_ID, web_client.DP_ELECTRICAL_POWER)] = 0.15
+    entry = await _async_setup(hass, bus, WEB_ON)
+    assert _state(hass, entry, "web_cop") == STATE_UNAVAILABLE
+    assert _state(hass, entry, "web_electrical_power") == "0.15"
+
+
+async def test_web_power_entities_are_separate(
+    hass: HomeAssistant, bus: MockModbusConnection
+) -> None:
+    """The web power sensors are new entities; the Modbus ones keep their value."""
+    entry = await _async_setup(hass, bus, WEB_ON)
+    assert _state(hass, entry, "web_electrical_power") == "0.97"
+    assert _state(hass, entry, "heat_pump_power_electrical_power") == "0.9"
+    state = hass.states.get(
+        er.async_get(hass).async_get_entity_id(
+            "sensor", DOMAIN, f"{entry.entry_id}_web_electrical_power"
+        )
+    )
+    assert state.attributes["unit_of_measurement"] == "kW"
+    assert state.attributes["device_class"] == "power"
+    assert state.attributes["state_class"] == "measurement"
+
+
+async def test_diagnostics_show_raw_web_values_without_password(
+    hass: HomeAssistant, bus: MockModbusConnection
+) -> None:
+    """Raw values by datapoint name, so an unknown entity can be explained."""
+    entry = await _async_setup(hass, bus, WEB_ON)
+    result = await diagnostics.async_get_config_entry_diagnostics(hass, entry)
+    assert result["entry"]["options"][CONF_WEB_PASSWORD] == "**REDACTED**"
+    assert PASSWORD not in json.dumps(result, default=str)
+    raw = result["web"]["raw"]
+    assert raw["compressor_block_state"] == 9
+    assert raw["error_setpoint_heating"] == "Lesen nicht erlaubt"
+    assert result["modules"]["storage_heating"]["serves_heating_circuit"] is True
+    assert result["modules"]["storage_hot_water"]["serves_hot_water"] is True

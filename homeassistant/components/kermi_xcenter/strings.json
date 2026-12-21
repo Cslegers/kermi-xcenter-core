@@ -26,6 +26,20 @@
       "already_configured": "[%key:common::config_flow::abort::already_configured_device%]"
     }
   },
+  "device": {
+    "storage_heating": {
+      "name": "Heating storage"
+    },
+    "storage_hot_water": {
+      "name": "Hot water storage"
+    },
+    "universal_module": {
+      "name": "Heating circuit module"
+    },
+    "pv_feed": {
+      "name": "Photovoltaic feed-in"
+    }
+  },
   "entity": {
     "sensor": {
       "heat_pump_status_state": {
@@ -40,7 +54,8 @@
           "blocked": "Blocked",
           "utility_lock": "Utility lock",
           "unavailable": "Unavailable"
-        }
+        },
+        "name": "State"
       },
       "cooling_store": {
         "name": "Cooling store"
@@ -255,10 +270,115 @@
         "name": "Fixed cooling setpoint"
       },
       "web_season_outdoor_temperature": {
-        "name": "Season outdoor temperature"
+        "name": "Season changeover outdoor temperature"
       },
       "web_error_setpoint_heating": {
-        "name": "Fault heating setpoint"
+        "name": "Heating setpoint in fault mode"
+      },
+      "outdoor_temperature": {
+        "name": "Outdoor temperature"
+      },
+      "source_outlet": {
+        "name": "Source outlet"
+      },
+      "source_inlet": {
+        "name": "Source inlet"
+      },
+      "flow_temperature": {
+        "name": "Flow"
+      },
+      "return_temperature": {
+        "name": "Return"
+      },
+      "flow_rate": {
+        "name": "Flow rate"
+      },
+      "cop": {
+        "name": "COP"
+      },
+      "cop_heating": {
+        "name": "COP heating"
+      },
+      "cop_hot_water": {
+        "name": "COP hot water"
+      },
+      "cop_cooling": {
+        "name": "COP cooling"
+      },
+      "thermal_power": {
+        "name": "Thermal power"
+      },
+      "electrical_power": {
+        "name": "Electrical power"
+      },
+      "thermal_power_heating": {
+        "name": "Thermal power heating"
+      },
+      "thermal_power_hot_water": {
+        "name": "Thermal power hot water"
+      },
+      "thermal_power_cooling": {
+        "name": "Thermal power cooling"
+      },
+      "electrical_power_heating": {
+        "name": "Electrical power heating"
+      },
+      "electrical_power_hot_water": {
+        "name": "Electrical power hot water"
+      },
+      "electrical_power_cooling": {
+        "name": "Electrical power cooling"
+      },
+      "compressor_run_time": {
+        "name": "Compressor run time"
+      },
+      "fan_run_time": {
+        "name": "Fan run time"
+      },
+      "storage_pump_run_time": {
+        "name": "Storage pump run time"
+      },
+      "heating_store": {
+        "name": "Heating store"
+      },
+      "heating_store_setpoint": {
+        "name": "Heating store setpoint"
+      },
+      "averaged_outdoor_temperature": {
+        "name": "Averaged outdoor temperature"
+      },
+      "external_heat_generator_run_time": {
+        "name": "External heat generator run time"
+      },
+      "photovoltaic_modulation_power": {
+        "name": "Photovoltaic modulation power"
+      },
+      "web_electrical_power": {
+        "name": "Electrical power (high resolution)"
+      },
+      "web_thermal_power": {
+        "name": "Thermal power (high resolution)"
+      },
+      "web_cop": {
+        "name": "COP (high resolution)"
+      },
+      "web_electrical_power_heating": {
+        "name": "Electrical power heating (high resolution)"
+      },
+      "web_electrical_power_hot_water": {
+        "name": "Electrical power hot water (high resolution)"
+      },
+      "web_electrical_power_cooling": {
+        "name": "Electrical power cooling (high resolution)"
+      },
+      "web_thermal_power_heating": {
+        "name": "Thermal power heating (high resolution)"
+      },
+      "web_thermal_power_hot_water": {
+        "name": "Thermal power hot water (high resolution)"
+      },
+      "web_thermal_power_cooling": {
+        "name": "Thermal power cooling (high resolution)"
       }
     },
     "binary_sensor": {
@@ -270,6 +390,54 @@
       },
       "cooling_mode": {
         "name": "Cooling mode"
+      },
+      "alarm": {
+        "name": "Alarm"
+      },
+      "photovoltaic_modulation": {
+        "name": "Photovoltaic modulation"
+      },
+      "photovoltaic_feed_in_mismatch": {
+        "name": "Photovoltaic feed-in mismatch"
+      }
+    },
+    "number": {
+      "photovoltaic_surplus": {
+        "name": "Photovoltaic surplus"
+      },
+      "photovoltaic_modulation_power_target": {
+        "name": "Photovoltaic modulation power target"
+      },
+      "photovoltaic_heating_setpoint": {
+        "name": "Photovoltaic heating setpoint"
+      },
+      "photovoltaic_hot_water_setpoint": {
+        "name": "Photovoltaic hot water setpoint"
+      },
+      "summer_threshold": {
+        "name": "Summer threshold"
+      },
+      "winter_threshold": {
+        "name": "Winter threshold"
+      },
+      "cooling_on_threshold": {
+        "name": "Cooling on threshold"
+      },
+      "cooling_off_threshold": {
+        "name": "Cooling off threshold"
+      },
+      "curve_offset": {
+        "name": "Heating curve offset"
+      }
+    },
+    "climate": {
+      "heating_circuit": {
+        "name": "Heating circuit"
+      }
+    },
+    "water_heater": {
+      "hot_water": {
+        "name": "Hot water"
       }
     }
   },
@@ -285,7 +453,7 @@
         },
         "data_description": {
           "web_password": "The password you log in to the x-center's web interface with. Leave empty to keep the one already stored.",
-          "web_high_resolution_power": "Report the power sensors at 0.01 kW from the web interface instead of the 0.1 kW Modbus truncates to. Falls back to Modbus whenever the web interface has no value. Entity IDs and statistics are kept."
+          "web_high_resolution_power": "Also make the existing power sensors report the web interface's 0.01 kW values instead of the Modbus values truncated to 0.1 kW, falling back to Modbus when the web interface has no value. Entity IDs and statistics stay. The high-resolution power and COP sensors exist either way."
         }
       }
     },

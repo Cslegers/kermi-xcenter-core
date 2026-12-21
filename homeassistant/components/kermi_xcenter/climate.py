@@ -22,7 +22,7 @@ from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import KermiConfigEntry, KermiCoordinator
-from .entity import KermiEntity
+from .entity import HEATING_CIRCUIT, KermiEntity, module_serves
 
 # The controller's season override and Home Assistant's HVAC modes.
 SEASON_TO_HVAC: dict[SeasonSelection, HVACMode] = {
@@ -59,7 +59,8 @@ async def async_setup_entry(
     async_add_entities(
         KermiClimate(coordinator, module)
         for module in CIRCUIT_MODULES
-        if getattr(coordinator.device, module, None) is not None
+        # Every storage module reports a circuit; only one it runs gets an entity.
+        if module_serves(coordinator.device, module, HEATING_CIRCUIT)
     )
 
 
@@ -70,7 +71,7 @@ class KermiClimate(KermiEntity, ClimateEntity):
     _attr_hvac_modes = [HVACMode.AUTO, HVACMode.HEAT, HVACMode.COOL, HVACMode.OFF]
     _attr_preset_modes = list(PRESET_TO_ENERGY)
     _attr_supported_features = ClimateEntityFeature.PRESET_MODE
-    _attr_name = "Heating circuit"
+    _attr_translation_key = "heating_circuit"
 
     def __init__(self, coordinator: KermiCoordinator, module: str) -> None:
         """Initialize the heating circuit."""
