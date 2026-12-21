@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import DOMAIN, SCAN_INTERVAL
+from .web import KermiWebCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -43,6 +44,13 @@ class KermiCoordinator(DataUpdateCoordinator[KermiXCenter]):
         )
         self.device = device
         self.failing: set[str] = set()
+        # Device registry id of the heat pump, set at setup before the
+        # platforms; the module devices link to it.
+        self.heat_pump_device_id = ""
+        # Set at setup when the web interface is configured; None otherwise.
+        self.web: KermiWebCoordinator | None = None
+        # Whether the power sensors take their value from the web interface.
+        self.high_resolution_power = False
 
     async def _async_update_data(self) -> KermiXCenter:
         """Refresh every module, failing only if nothing answered."""

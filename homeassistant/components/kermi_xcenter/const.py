@@ -40,3 +40,19 @@ DEFAULT_UNIT_IDS: Final[dict[str, int]] = {
 # The controller changes slowly, but its power and efficiency figures move
 # with the compressor, so poll at a fixed short interval.
 SCAN_INTERVAL: Final = timedelta(seconds=30)
+
+# -- web interface (optional, read-only) -------------------------------------
+#
+# Set in the options flow. With the web part off the integration behaves
+# exactly as it does without these options.
+CONF_WEB_ENABLED: Final = "web_enabled"
+CONF_WEB_PASSWORD: Final = "web_password"
+CONF_WEB_HIGH_RESOLUTION_POWER: Final = "web_high_resolution_power"
+
+# The web interface is polled on its own schedule, never faster than every
+# 10 seconds; it is a small embedded web server shared with the user's browser.
+WEB_MIN_SCAN_INTERVAL: Final = timedelta(seconds=10)
+WEB_SCAN_INTERVAL: Final = timedelta(seconds=30)
+
+# Repair issue raised when the web interface rejects the password.
+ISSUE_WEB_AUTH_FAILED: Final = "web_auth_failed"

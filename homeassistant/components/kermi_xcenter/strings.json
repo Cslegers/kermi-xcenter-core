@@ -203,6 +203,62 @@
       },
       "circuit_pump_run_time": {
         "name": "Circuit pump run time"
+      },
+      "web_heating_mode": {
+        "name": "Heating mode",
+        "state": {
+          "curve": "Heating curve",
+          "fixed": "Fixed setpoint",
+          "off": "Off"
+        }
+      },
+      "web_heating_curve_point": {
+        "name": "Heating curve point {index} ({outdoor} °C)"
+      },
+      "web_cooling_curve_point": {
+        "name": "Cooling curve point {index} ({outdoor} °C)"
+      },
+      "web_mixer_position": {
+        "name": "Mixer position"
+      },
+      "web_compressor_block_state": {
+        "name": "Compressor block reason",
+        "state": {
+          "none": "Not blocked",
+          "source_high_heating": "Source too warm (heating)",
+          "source_low_heating": "Source too cold (heating)",
+          "return_high_heating": "Return too warm (heating)",
+          "return_low_heating": "Return too cold (heating)",
+          "source_high_cooling": "Source too warm (cooling)",
+          "source_low_cooling": "Source too cold (cooling)",
+          "return_high_cooling": "Return too warm (cooling)",
+          "return_low_cooling": "Return too cold (cooling)",
+          "low_flow": "Flow too low"
+        }
+      },
+      "web_charging_circuit_pressure": {
+        "name": "System pressure"
+      },
+      "web_alarm_level": {
+        "name": "Alarm level",
+        "state": {
+          "none": "No alarm",
+          "info": "Info",
+          "warning": "Warning",
+          "error": "Error"
+        }
+      },
+      "web_fixed_setpoint_heating": {
+        "name": "Fixed heating setpoint"
+      },
+      "web_fixed_setpoint_cooling": {
+        "name": "Fixed cooling setpoint"
+      },
+      "web_season_outdoor_temperature": {
+        "name": "Season outdoor temperature"
+      },
+      "web_error_setpoint_heating": {
+        "name": "Fault heating setpoint"
       }
     },
     "binary_sensor": {
@@ -215,6 +271,34 @@
       "cooling_mode": {
         "name": "Cooling mode"
       }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Web interface (read-only)",
+        "description": "Optionally read values Modbus does not provide from the x-center's web interface: heating mode and curve, mixer position, compressor block reason, system pressure, alarm level and power at 0.01 kW. Nothing is ever written to the controller. Modbus entities keep working whatever happens here.",
+        "data": {
+          "web_enabled": "Read the web interface",
+          "web_password": "Web interface password",
+          "web_high_resolution_power": "High-resolution power"
+        },
+        "data_description": {
+          "web_password": "The password you log in to the x-center's web interface with. Leave empty to keep the one already stored.",
+          "web_high_resolution_power": "Report the power sensors at 0.01 kW from the web interface instead of the 0.1 kW Modbus truncates to. Falls back to Modbus whenever the web interface has no value. Entity IDs and statistics are kept."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]",
+      "invalid_auth": "[%key:common::config_flow::error::invalid_auth%]",
+      "password_required": "Enter the web interface password."
+    }
+  },
+  "issues": {
+    "web_auth_failed": {
+      "title": "x-center web interface rejected the password",
+      "description": "The Kermi x-center web interface did not accept the stored password, so the web values are no longer read. Modbus entities are not affected. Open the integration's options and enter the password again."
     }
   }
 }
