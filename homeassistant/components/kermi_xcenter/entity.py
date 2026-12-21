@@ -1,7 +1,7 @@
 """Base entity for the Kermi x-center.
 
 The heat pump is the main device. Each other Modbus module an installation has
-becomes a sub-device linked to it with ``via_device``, so the storage modules
+becomes a sub-device linked to it with ``via_device_id``, so the storage modules
 and the photovoltaic feed-in register show up as their own devices rather than
 crowding the heat pump.
 """
@@ -14,7 +14,7 @@ from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
-from .coordinator import KermiCoordinator
+from .coordinator import KermiConfigEntry, KermiCoordinator
 from .web import KermiWebCoordinator
 
 #: Display name of each module, used for its sub-device.
@@ -27,20 +27,29 @@ MODULE_NAMES: dict[str, str] = {
 }
 
 
-def module_device_info(entry: ConfigEntry, module: str) -> DeviceInfo:
-    """Return the device an entity of *module* belongs to."""
+def heat_pump_device_info(entry: ConfigEntry) -> DeviceInfo:
+    """Return the main device, the one every module device hangs off."""
+    return DeviceInfo(
+        identifiers={(DOMAIN, entry.entry_id)},
+        manufacturer="Kermi",
+        model="x-center",
+        name="Kermi x-center",
+    )
+
+
+def module_device_info(entry: KermiConfigEntry, module: str) -> DeviceInfo:
+    """Return the device an entity of *module* belongs to.
+
+    Module devices point at the heat pump by its device registry id, which
+    setup registers before any platform runs.
+    """
     if module == "heat_pump":
-        return DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            manufacturer="Kermi",
-            model="x-center",
-            name="Kermi x-center",
-        )
+        return heat_pump_device_info(entry)
     return DeviceInfo(
         identifiers={(DOMAIN, f"{entry.entry_id}_{module}")},
         manufacturer="Kermi",
         name=MODULE_NAMES.get(module, module),
-        via_device=(DOMAIN, entry.entry_id),
+        via_device_id=entry.runtime_data.heat_pump_device_id,
     )
 
 

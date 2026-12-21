@@ -14,7 +14,7 @@ from modbus_connection import ModbusTcpParams
 from homeassistant.components.modbus import async_get_unit
 from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
@@ -30,6 +30,7 @@ from .const import (
     UNIT_ID_KEYS,
 )
 from .coordinator import KermiConfigEntry, KermiCoordinator
+from .entity import heat_pump_device_info
 from .web import KermiWebCoordinator
 
 PLATFORMS = [
@@ -66,6 +67,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: KermiConfigEntry) -> boo
 
     await coordinator.async_config_entry_first_refresh()
 
+    # Register the heat pump first, so the module devices can name it as their
+    # parent by registry id.
+    coordinator.heat_pump_device_id = (
+        dr.async_get(hass)
+        .async_get_or_create(
+            config_entry_id=entry.entry_id, **heat_pump_device_info(entry)
+        )
+        .id
+    )
     entry.runtime_data = coordinator
     _async_setup_web(hass, entry, coordinator)
 

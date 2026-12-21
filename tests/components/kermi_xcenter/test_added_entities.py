@@ -27,7 +27,7 @@ from homeassistant.components.kermi_xcenter.sensor import (
 )
 from homeassistant.const import CONF_HOST, CONF_PORT, STATE_UNKNOWN, EntityCategory
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from tests.common import MockConfigEntry
 
 COMPONENT = (
@@ -371,6 +371,17 @@ async def test_existing_entities_unchanged(hass: HomeAssistant) -> None:
     assert {key: created.get(key) for key in BASELINE} == BASELINE
     # Every other entity is one this change adds.
     assert set(created) - set(BASELINE) == {key for _, key in EXPECTED}
+
+
+async def test_module_devices_hang_off_the_heat_pump(hass: HomeAssistant) -> None:
+    """Module devices link to the heat pump by its device registry id."""
+    entry = await _async_setup(hass, _bus())
+    devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    (hub,) = [d for d in devices if (DOMAIN, entry.entry_id) in d.identifiers]
+    modules = [d for d in devices if d is not hub]
+    assert hub.via_device_id is None
+    assert modules
+    assert {d.via_device_id for d in modules} == {hub.id}
 
 
 # -- the unfitted-sensor sentinel --------------------------------------------
