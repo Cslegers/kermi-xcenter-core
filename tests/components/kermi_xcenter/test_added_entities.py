@@ -30,7 +30,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from tests.common import MockConfigEntry
 
-COMPONENT = Path(__file__).resolve().parents[3] / "homeassistant" / "components" / DOMAIN
+COMPONENT = (
+    Path(__file__).resolve().parents[3] / "homeassistant" / "components" / DOMAIN
+)
 UNFITTED = 0xD8F1
 
 CAPTURE: dict[int, dict[int, int]] = {

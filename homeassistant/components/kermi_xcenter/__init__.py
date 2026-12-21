@@ -8,14 +8,29 @@ installation uses. Every unit sits on the same shared connection, which
 """
 
 from kermi_xcenter_modbus import KermiXCenter
+from kermi_xcenter_modbus.web_client import XCenterWeb, XCenterWebClient
 from modbus_connection import ModbusTcpParams
 
 from homeassistant.components.modbus import async_get_unit
 from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import UNIT_ID_KEYS
+from .const import (
+    CONF_UNIT_ID_HEAT_PUMP,
+    CONF_UNIT_ID_STORAGE_HEATING,
+    CONF_WEB_ENABLED,
+    CONF_WEB_HIGH_RESOLUTION_POWER,
+    CONF_WEB_PASSWORD,
+    DEFAULT_UNIT_ID_HEAT_PUMP,
+    DEFAULT_UNIT_ID_STORAGE_HEATING,
+    DOMAIN,
+    ISSUE_WEB_AUTH_FAILED,
+    UNIT_ID_KEYS,
+)
 from .coordinator import KermiConfigEntry, KermiCoordinator
+from .web import KermiWebCoordinator
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
@@ -52,6 +67,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: KermiConfigEntry) -> boo
     await coordinator.async_config_entry_first_refresh()
 
     entry.runtime_data = coordinator
+    _async_setup_web(hass, entry, coordinator)
 
     # The borrowed units are bound to the connection modbus holds now. When it
     # drops, modbus rebuilds it; reload so we re-borrow on the fresh connection
@@ -65,6 +81,42 @@ async def async_setup_entry(hass: HomeAssistant, entry: KermiConfigEntry) -> boo
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+def _async_setup_web(
+    hass: HomeAssistant, entry: KermiConfigEntry, coordinator: KermiCoordinator
+) -> None:
+    """Start polling the web interface, if the options ask for it.
+
+    Read-only, and never in the way of the Modbus side: the first read runs in
+    the background, so a slow or unreachable web server cannot delay setup, and
+    its failures only make the web entities unavailable.
+    """
+    options = entry.options
+    password = options.get(CONF_WEB_PASSWORD)
+    if not options.get(CONF_WEB_ENABLED) or not password:
+        ir.async_delete_issue(hass, DOMAIN, ISSUE_WEB_AUTH_FAILED)
+        return
+
+    client = XCenterWebClient(
+        async_get_clientsession(hass), entry.data[CONF_HOST], password
+    )
+    web = XCenterWeb(
+        client,
+        heat_pump_address=entry.data.get(
+            CONF_UNIT_ID_HEAT_PUMP, DEFAULT_UNIT_ID_HEAT_PUMP
+        ),
+        circuit_address=entry.data.get(
+            CONF_UNIT_ID_STORAGE_HEATING, DEFAULT_UNIT_ID_STORAGE_HEATING
+        ),
+    )
+    coordinator.web = KermiWebCoordinator(hass, entry, web)
+    coordinator.high_resolution_power = bool(
+        options.get(CONF_WEB_HIGH_RESOLUTION_POWER)
+    )
+    entry.async_create_background_task(
+        hass, coordinator.web.async_refresh(), "kermi_xcenter web first read"
+    )
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: KermiConfigEntry) -> bool:

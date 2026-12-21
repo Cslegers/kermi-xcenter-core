@@ -203,6 +203,62 @@
       },
       "circuit_pump_run_time": {
         "name": "Laufzeit Heizkreispumpe"
+      },
+      "web_heating_mode": {
+        "name": "Heizmodus",
+        "state": {
+          "curve": "Heizkurve",
+          "fixed": "Festwert",
+          "off": "Aus"
+        }
+      },
+      "web_heating_curve_point": {
+        "name": "Heizkurve Stützpunkt {index} ({outdoor} °C)"
+      },
+      "web_cooling_curve_point": {
+        "name": "Kühlkurve Stützpunkt {index} ({outdoor} °C)"
+      },
+      "web_mixer_position": {
+        "name": "Mischer-Öffnung"
+      },
+      "web_compressor_block_state": {
+        "name": "Verdichter-Blockierung",
+        "state": {
+          "none": "Nicht blockiert",
+          "source_high_heating": "Energiequelle zu warm (Heizen)",
+          "source_low_heating": "Energiequelle zu kalt (Heizen)",
+          "return_high_heating": "Rücklauf zu warm (Heizen)",
+          "return_low_heating": "Rücklauf zu kalt (Heizen)",
+          "source_high_cooling": "Energiequelle zu warm (Kühlen)",
+          "source_low_cooling": "Energiequelle zu kalt (Kühlen)",
+          "return_high_cooling": "Rücklauf zu warm (Kühlen)",
+          "return_low_cooling": "Rücklauf zu kalt (Kühlen)",
+          "low_flow": "Durchfluss zu gering"
+        }
+      },
+      "web_charging_circuit_pressure": {
+        "name": "Anlagendruck"
+      },
+      "web_alarm_level": {
+        "name": "Alarmzustand",
+        "state": {
+          "none": "Kein Alarm",
+          "info": "Info",
+          "warning": "Warnung",
+          "error": "Fehler"
+        }
+      },
+      "web_fixed_setpoint_heating": {
+        "name": "Konstanter Sollwert Heizen"
+      },
+      "web_fixed_setpoint_cooling": {
+        "name": "Konstanter Sollwert Kühlen"
+      },
+      "web_season_outdoor_temperature": {
+        "name": "Saison-Außentemperatur"
+      },
+      "web_error_setpoint_heating": {
+        "name": "Störsollwert Heizen"
       }
     },
     "binary_sensor": {
@@ -215,6 +271,34 @@
       "cooling_mode": {
         "name": "Kühlbetrieb"
       }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Webinterface (nur lesen)",
+        "description": "Optional Werte aus dem Webinterface des x-center lesen, die Modbus nicht liefert: Heizmodus und Heizkurve, Mischer-Öffnung, Grund einer Verdichter-Blockierung, Anlagendruck, Alarmzustand und Leistungen in 0,01 kW. Es wird nie etwas an die Steuerung geschrieben. Die Modbus-Entitäten arbeiten unabhängig davon weiter.",
+        "data": {
+          "web_enabled": "Webinterface lesen",
+          "web_password": "Passwort des Webinterface",
+          "web_high_resolution_power": "Hochauflösende Leistungswerte"
+        },
+        "data_description": {
+          "web_password": "Das Passwort, mit dem du dich am Webinterface des x-center anmeldest. Leer lassen, um das gespeicherte beizubehalten.",
+          "web_high_resolution_power": "Die Leistungssensoren mit 0,01 kW aus dem Webinterface statt der auf 0,1 kW abgeschnittenen Modbus-Werte melden. Fällt auf Modbus zurück, wenn das Webinterface keinen Wert liefert. Entitäts-IDs und Statistiken bleiben erhalten."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbindung fehlgeschlagen",
+      "invalid_auth": "Ungültige Anmeldedaten",
+      "password_required": "Bitte das Passwort des Webinterface eingeben."
+    }
+  },
+  "issues": {
+    "web_auth_failed": {
+      "title": "x-center-Webinterface hat das Passwort abgelehnt",
+      "description": "Das Webinterface des Kermi x-center hat das gespeicherte Passwort nicht angenommen, daher werden die Web-Werte nicht mehr gelesen. Die Modbus-Entitäten sind davon nicht betroffen. Öffne die Optionen der Integration und gib das Passwort erneut ein."
     }
   }
 }

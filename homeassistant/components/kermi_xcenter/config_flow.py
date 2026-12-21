@@ -3,21 +3,40 @@
 from typing import Any
 
 from kermi_xcenter_modbus import async_module_present
+from kermi_xcenter_modbus.web_client import WebAuthError, WebError, XCenterWebClient
 from modbus_connection import ModbusError, ModbusTcpParams
 import voluptuous as vol
 
 from homeassistant.components.modbus import async_get_temporary_unit
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlowWithReload,
+)
 from homeassistant.const import CONF_HOST, CONF_PORT
+from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
     TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
 )
 
-from .const import CONF_UNIT_ID_HEAT_PUMP, DEFAULT_UNIT_IDS, DOMAIN, UNIT_ID_KEYS
+from .const import (
+    CONF_UNIT_ID_HEAT_PUMP,
+    CONF_WEB_ENABLED,
+    CONF_WEB_HIGH_RESOLUTION_POWER,
+    CONF_WEB_PASSWORD,
+    DEFAULT_UNIT_IDS,
+    DOMAIN,
+    UNIT_ID_KEYS,
+)
 
 DEFAULT_PORT = 502
 
@@ -43,10 +62,84 @@ STEP_USER = vol.Schema(
 )
 
 
+class KermiOptionsFlow(OptionsFlowWithReload):
+    """Switch the read-only web interface part on or off.
+
+    The password is checked by logging in and listing the devices, both read
+    only, before it is stored. Leaving the password empty keeps the one already
+    stored; switching the web part off forgets it.
+    """
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show and validate the web interface options."""
+        options = self.config_entry.options
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if not user_input[CONF_WEB_ENABLED]:
+                return self.async_create_entry(data={CONF_WEB_ENABLED: False})
+            password = user_input.get(CONF_WEB_PASSWORD) or options.get(
+                CONF_WEB_PASSWORD
+            )
+            if not password:
+                errors[CONF_WEB_PASSWORD] = "password_required"
+            else:
+                errors = await self._async_check_password(password)
+            if not errors:
+                return self.async_create_entry(
+                    data={
+                        CONF_WEB_ENABLED: True,
+                        CONF_WEB_PASSWORD: password,
+                        CONF_WEB_HIGH_RESOLUTION_POWER: user_input[
+                            CONF_WEB_HIGH_RESOLUTION_POWER
+                        ],
+                    }
+                )
+
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_WEB_ENABLED, default=options.get(CONF_WEB_ENABLED, False)
+                ): BooleanSelector(),
+                # Never echoed back into the form.
+                vol.Optional(CONF_WEB_PASSWORD): TextSelector(
+                    TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                ),
+                vol.Required(
+                    CONF_WEB_HIGH_RESOLUTION_POWER,
+                    default=options.get(CONF_WEB_HIGH_RESOLUTION_POWER, False),
+                ): BooleanSelector(),
+            }
+        )
+        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
+
+    async def _async_check_password(self, password: str) -> dict[str, str]:
+        """Log in to the web interface and list its devices, reading only."""
+        client = XCenterWebClient(
+            async_get_clientsession(self.hass),
+            self.config_entry.data[CONF_HOST],
+            password,
+        )
+        try:
+            await client.async_get_devices()
+        except WebAuthError:
+            return {"base": "invalid_auth"}
+        except WebError:
+            return {"base": "cannot_connect"}
+        return {}
+
+
 class KermiConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow for the Kermi x-center."""
 
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> KermiOptionsFlow:
+        """Return the options flow for the optional web interface."""
+        return KermiOptionsFlow()
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None

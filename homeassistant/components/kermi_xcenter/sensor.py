@@ -4,8 +4,10 @@ Setpoints that can be changed live on the climate, water heater and number
 entities; what remains here is read-only.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import IntEnum
+from typing import Any
 
 from kermi_xcenter_modbus import (
     EnergyMode,
@@ -17,6 +19,14 @@ from kermi_xcenter_modbus import (
     OperatingType,
     SeasonSelection,
 )
+from kermi_xcenter_modbus.web_client import (
+    COOLING_CURVE_OUTDOOR,
+    HEATING_CURVE_OUTDOOR,
+    AlarmLevel,
+    CompressorBlockState,
+    HeatingMode,
+    WebReading,
+)
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -25,8 +35,10 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import (
+    PERCENTAGE,
     EntityCategory,
     UnitOfPower,
+    UnitOfPressure,
     UnitOfTemperature,
     UnitOfTime,
     UnitOfVolumeFlowRate,
@@ -35,7 +47,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import KermiConfigEntry, KermiCoordinator
-from .entity import KermiEntity
+from .entity import KermiEntity, KermiWebEntity
+from .web import KermiWebCoordinator
 
 _STATE_OPTIONS = [state.name.lower() for state in HeatPumpStatus]
 
@@ -469,6 +482,12 @@ async def async_setup_entry(
         for description in descriptions
         if getattr(coordinator.device, description.module, None) is not None
     )
+    if coordinator.web is not None:
+        async_add_entities(
+            KermiWebSensor(coordinator.web, description)
+            for description in WEB_SENSORS
+            if getattr(coordinator.device, description.module, None) is not None
+        )
 
 
 class KermiSensor(KermiEntity, SensorEntity):
@@ -485,9 +504,183 @@ class KermiSensor(KermiEntity, SensorEntity):
         )
 
     @property
+    def _uses_web_power(self) -> bool:
+        """Whether this power sensor takes its value from the web interface."""
+        description = self.entity_description
+        return (
+            self.coordinator.high_resolution_power
+            and self.coordinator.web is not None
+            and description.module == "heat_pump"
+            and description.component == "power"
+            and description.attribute in WebReading.POWER_FIELDS
+        )
+
+    async def async_added_to_hass(self) -> None:
+        """Also follow the web interface when it supplies this sensor's value."""
+        await super().async_added_to_hass()
+        if self._uses_web_power:
+            assert self.coordinator.web is not None
+            self.async_on_remove(
+                self.coordinator.web.async_add_listener(self._handle_coordinator_update)
+            )
+
+    def _web_power(self) -> float | None:
+        """The 0.01 kW web value, or None to fall back to Modbus."""
+        web = self.coordinator.web
+        if web is None or not web.last_update_success or web.data is None:
+            return None
+        return getattr(web.data, self.entity_description.attribute, None)
+
+    @property
     def native_value(self) -> float | int | str | None:
-        """Return the current value."""
+        """Return the current value.
+
+        With the high-resolution option on, the power sensors report the web
+        interface's 0.01 kW figure and fall back to the truncated Modbus one
+        whenever the web interface has no current value. The entity, and so
+        its statistics, stay the same either way.
+        """
+        if self._uses_web_power and (web_value := self._web_power()) is not None:
+            return web_value
         value = self._value(self.entity_description.attribute)
         if isinstance(value, IntEnum):
             return value.name.lower()
         return value
+
+
+# -- web interface (optional, read-only) -------------------------------------
+
+
+@dataclass(frozen=True, kw_only=True)
+class KermiWebSensorDescription(SensorEntityDescription):
+    """Describes a sensor fed by the web interface."""
+
+    module: str
+    value_fn: Callable[[WebReading], Any]
+
+
+def _web_enum(value: IntEnum | None) -> str | None:
+    return None if value is None else value.name.lower()
+
+
+def _curve_descriptions(
+    *, cooling: bool, enabled: bool
+) -> tuple[KermiWebSensorDescription, ...]:
+    """One sensor per curve point, so a changed curve shows in the history."""
+    kind = "cooling" if cooling else "heating"
+    outdoor_points = COOLING_CURVE_OUTDOOR if cooling else HEATING_CURVE_OUTDOOR
+    return tuple(
+        KermiWebSensorDescription(
+            key=f"web_{kind}_curve_{'minus_' if outdoor < 0 else ''}{abs(outdoor)}",
+            translation_key=f"web_{kind}_curve_point",
+            translation_placeholders={"index": str(index), "outdoor": str(outdoor)},
+            module="storage_heating",
+            value_fn=lambda reading, x=outdoor: reading.curve_point(x, cooling=cooling),
+            device_class=SensorDeviceClass.TEMPERATURE,
+            native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+            suggested_display_precision=1,
+            entity_category=None if enabled else EntityCategory.DIAGNOSTIC,
+            entity_registry_enabled_default=enabled,
+        )
+        for index, outdoor in enumerate(outdoor_points, start=1)
+    )
+
+
+def _web_temperature(
+    key: str, value_fn: Callable[[WebReading], Any]
+) -> KermiWebSensorDescription:
+    """A web temperature of secondary interest: diagnostic, disabled."""
+    return KermiWebSensorDescription(
+        key=key,
+        translation_key=key,
+        module="storage_heating",
+        value_fn=value_fn,
+        device_class=SensorDeviceClass.TEMPERATURE,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=1,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+    )
+
+
+# The values the analysis phase is about are enabled and not diagnostic; they
+# exist only once the web part is switched on, which is itself the opt-in.
+WEB_SENSORS: tuple[KermiWebSensorDescription, ...] = (
+    KermiWebSensorDescription(
+        key="web_heating_mode",
+        translation_key="web_heating_mode",
+        module="storage_heating",
+        value_fn=lambda reading: _web_enum(reading.heating_mode),
+        device_class=SensorDeviceClass.ENUM,
+        options=_options(HeatingMode),
+    ),
+    *_curve_descriptions(cooling=False, enabled=True),
+    KermiWebSensorDescription(
+        key="web_mixer_position",
+        translation_key="web_mixer_position",
+        module="storage_heating",
+        value_fn=lambda reading: reading.mixer_position,
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+    ),
+    KermiWebSensorDescription(
+        key="web_compressor_block_state",
+        translation_key="web_compressor_block_state",
+        module="heat_pump",
+        value_fn=lambda reading: _web_enum(reading.compressor_block_state),
+        device_class=SensorDeviceClass.ENUM,
+        options=_options(CompressorBlockState),
+    ),
+    KermiWebSensorDescription(
+        key="web_charging_circuit_pressure",
+        translation_key="web_charging_circuit_pressure",
+        module="heat_pump",
+        value_fn=lambda reading: reading.charging_circuit_pressure,
+        device_class=SensorDeviceClass.PRESSURE,
+        native_unit_of_measurement=UnitOfPressure.BAR,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+    ),
+    KermiWebSensorDescription(
+        key="web_alarm_level",
+        translation_key="web_alarm_level",
+        module="heat_pump",
+        value_fn=lambda reading: _web_enum(reading.alarm_level),
+        device_class=SensorDeviceClass.ENUM,
+        options=_options(AlarmLevel),
+    ),
+    _web_temperature(
+        "web_fixed_setpoint_heating", lambda reading: reading.fixed_setpoint_heating
+    ),
+    _web_temperature(
+        "web_fixed_setpoint_cooling", lambda reading: reading.fixed_setpoint_cooling
+    ),
+    _web_temperature(
+        "web_season_outdoor_temperature",
+        lambda reading: reading.season_outdoor_temperature,
+    ),
+    _web_temperature(
+        "web_error_setpoint_heating", lambda reading: reading.error_setpoint_heating
+    ),
+    *_curve_descriptions(cooling=True, enabled=False),
+)
+
+
+class KermiWebSensor(KermiWebEntity, SensorEntity):
+    """A read-only value from the web interface."""
+
+    entity_description: KermiWebSensorDescription
+
+    def __init__(
+        self, coordinator: KermiWebCoordinator, description: KermiWebSensorDescription
+    ) -> None:
+        """Initialize the sensor."""
+        super().__init__(coordinator, description, description.module)
+
+    @property
+    def native_value(self) -> Any:
+        """Return the current value."""
+        reading = self.coordinator.data
+        return None if reading is None else self.entity_description.value_fn(reading)

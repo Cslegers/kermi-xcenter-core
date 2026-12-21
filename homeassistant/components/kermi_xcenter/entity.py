@@ -8,12 +8,14 @@ crowding the heat pump.
 
 from typing import Any
 
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import KermiCoordinator
+from .web import KermiWebCoordinator
 
 #: Display name of each module, used for its sub-device.
 MODULE_NAMES: dict[str, str] = {
@@ -23,6 +25,23 @@ MODULE_NAMES: dict[str, str] = {
     "universal_module": "Heating circuit module",
     "pv_feed": "Photovoltaic feed-in",
 }
+
+
+def module_device_info(entry: ConfigEntry, module: str) -> DeviceInfo:
+    """Return the device an entity of *module* belongs to."""
+    if module == "heat_pump":
+        return DeviceInfo(
+            identifiers={(DOMAIN, entry.entry_id)},
+            manufacturer="Kermi",
+            model="x-center",
+            name="Kermi x-center",
+        )
+    return DeviceInfo(
+        identifiers={(DOMAIN, f"{entry.entry_id}_{module}")},
+        manufacturer="Kermi",
+        name=MODULE_NAMES.get(module, module),
+        via_device=(DOMAIN, entry.entry_id),
+    )
 
 
 class KermiEntity(CoordinatorEntity[KermiCoordinator]):
@@ -50,21 +69,7 @@ class KermiEntity(CoordinatorEntity[KermiCoordinator]):
 
         entry = coordinator.config_entry
         self._attr_unique_id = f"{entry.entry_id}_{description.key}"
-
-        if module == "heat_pump":
-            self._attr_device_info = DeviceInfo(
-                identifiers={(DOMAIN, entry.entry_id)},
-                manufacturer="Kermi",
-                model="x-center",
-                name="Kermi x-center",
-            )
-        else:
-            self._attr_device_info = DeviceInfo(
-                identifiers={(DOMAIN, f"{entry.entry_id}_{module}")},
-                manufacturer="Kermi",
-                name=MODULE_NAMES.get(module, module),
-                via_device=(DOMAIN, entry.entry_id),
-            )
+        self._attr_device_info = module_device_info(entry, module)
 
     @property
     def _subsystem(self) -> Any | None:
@@ -91,3 +96,32 @@ class KermiEntity(CoordinatorEntity[KermiCoordinator]):
             raise RuntimeError(f"{self._module} is not fitted")
         await subsystem.write(attribute, value)
         await self.coordinator.async_request_refresh()
+
+
+class KermiWebEntity(CoordinatorEntity[KermiWebCoordinator]):
+    """An entity fed by the web interface, on the device of its module.
+
+    Web values belong to the same physical modules as the Modbus ones, so they
+    join the existing devices rather than forming one of their own. Values of
+    the controller itself sit on the main device.
+    """
+
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        coordinator: KermiWebCoordinator,
+        description: EntityDescription,
+        module: str,
+    ) -> None:
+        """Initialize the entity."""
+        super().__init__(coordinator)
+        self.entity_description = description
+        entry = coordinator.config_entry
+        self._attr_unique_id = f"{entry.entry_id}_{description.key}"
+        self._attr_device_info = module_device_info(entry, module)
+
+    @property
+    def available(self) -> bool:
+        """Whether the last web read succeeded and produced a reading."""
+        return super().available and self.coordinator.data is not None
