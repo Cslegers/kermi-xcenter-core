@@ -1,0 +1,220 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Mit dem x-center verbinden",
+        "description": "Kermi muss die Modbus-Schnittstelle am Schnittstellenmodul freischalten, bevor es antwortet, und für die PV-Einspeisung zusätzlich die Überschussfunktion. Die Geräteadressen unten sind die von Kermi ausgelieferten; ändere sie nur, wenn dein Installateur sie geändert hat.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "unit_id_heat_pump": "Geräteadresse Wärmepumpe",
+          "unit_id_storage_heating": "Geräteadresse Heizspeicher",
+          "unit_id_storage_hot_water": "Geräteadresse Warmwasserspeicher",
+          "unit_id_universal_module": "Geräteadresse Heizkreismodul",
+          "unit_id_pv_feed": "Geräteadresse PV-Einspeisung"
+        },
+        "data_description": {
+          "host": "IP-Adresse des x-center-Schnittstellenmoduls. Eine feste Adresse wird empfohlen, da sich eine DHCP-Adresse nach einem Stromausfall ändern kann.",
+          "unit_id_pv_feed": "Nur vorhanden, wenn Kermi die Überschussfunktion für deine Anlage freigegeben hat; das ist eine eigene Anfrage, getrennt von der Modbus-Freischaltung. Module, die nicht antworten, werden übersprungen."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbindung fehlgeschlagen"
+    },
+    "abort": {
+      "already_configured": "Gerät ist bereits konfiguriert"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "heat_pump_status_state": {
+        "state": {
+          "standby": "Standby",
+          "alarm": "Alarm",
+          "hot_water": "Warmwasser",
+          "cooling": "Kühlen",
+          "heating": "Heizen",
+          "defrost": "Abtauung",
+          "preparing": "Vorbereitung",
+          "blocked": "Blockiert",
+          "utility_lock": "EVU-Sperre",
+          "unavailable": "Nicht verfügbar"
+        }
+      },
+      "cooling_store": {
+        "name": "Kühlspeicher"
+      },
+      "cooling_store_setpoint": {
+        "name": "Kühlspeicher Sollwert"
+      },
+      "hot_water_temperature": {
+        "name": "Warmwasser Isttemperatur"
+      },
+      "hot_water_setpoint": {
+        "name": "Warmwasser Sollwert"
+      },
+      "hot_water_constant_setpoint": {
+        "name": "Warmwasser konstanter Sollwert"
+      },
+      "hot_water_boost_setpoint": {
+        "name": "Sollwert Einmalladung"
+      },
+      "circuit_status": {
+        "name": "Heizkreis Status",
+        "state": {
+          "off": "Aus",
+          "heating": "Heizen",
+          "cooling": "Kühlen",
+          "dew_point": "Taupunkt",
+          "pump_service_run": "Pumpenwartungslauf",
+          "frost_protection": "Frostschutz",
+          "manual": "Handbetrieb",
+          "test": "Testmodus",
+          "initializing": "Initialisierung",
+          "safety_state": "Sicherheitszustand"
+        }
+      },
+      "circuit_temperature": {
+        "name": "Heizkreis Isttemperatur"
+      },
+      "circuit_setpoint": {
+        "name": "Heizkreis Sollwert"
+      },
+      "circuit_operating_mode": {
+        "name": "Heizkreis Betriebsmodus",
+        "state": {
+          "off": "Aus",
+          "heating": "Heizen",
+          "cooling": "Kühlen"
+        }
+      },
+      "circuit_operating_type": {
+        "name": "Heizkreis Betriebsart",
+        "state": {
+          "auto": "Auto",
+          "heating": "Heizen"
+        }
+      },
+      "circuit_energy_mode": {
+        "name": "Heizkreis Energiemodus",
+        "state": {
+          "off": "Aus",
+          "eco": "Eco",
+          "normal": "Normal",
+          "comfort": "Komfort",
+          "custom": "Benutzerdefiniert"
+        }
+      },
+      "circuit_season_selection": {
+        "name": "Manuelle Saisonauswahl",
+        "state": {
+          "auto": "Auto",
+          "heating": "Heizen",
+          "cooling": "Kühlen",
+          "off": "Aus"
+        }
+      },
+      "circuit_curve_offset": {
+        "name": "Parallelverschiebung Heizkurve"
+      },
+      "circuit_summer_threshold": {
+        "name": "Sommerbetrieb (Heizen aus)"
+      },
+      "circuit_winter_threshold": {
+        "name": "Winterbetrieb (Heizen ein)"
+      },
+      "circuit_cooling_on_threshold": {
+        "name": "Kühlbetrieb ein"
+      },
+      "circuit_cooling_off_threshold": {
+        "name": "Kühlbetrieb aus"
+      },
+      "external_heat_generator_heating_status": {
+        "name": "Externer Wärmeerzeuger Status Heizen",
+        "state": {
+          "no_demand": "Keine Anforderung",
+          "demand": "Anforderung",
+          "standby_auto_parallel": "Bereitschaft Auto parallel",
+          "standby_auto_alternative": "Bereitschaft Auto alternativ",
+          "standby_fault": "Bereitschaft wegen Störung",
+          "standby_manual_parallel": "Bereitschaft Handbetrieb parallel",
+          "standby_due_to_manual_parallel": "Bereitschaft wegen Handbetrieb parallel",
+          "standby_utility_lock": "Bereitschaft EVU-Sperre",
+          "demand_auto_parallel": "Anforderung Auto parallel",
+          "demand_auto_alternative": "Anforderung Auto alternativ",
+          "demand_fault": "Anforderung wegen Störung",
+          "demand_manual_parallel": "Anforderung Handbetrieb parallel",
+          "demand_due_to_manual_parallel": "Anforderung wegen Handbetrieb parallel",
+          "demand_utility_lock": "Anforderung EVU-Sperre"
+        }
+      },
+      "external_heat_generator_heating_mode": {
+        "name": "Externer Wärmeerzeuger Betriebsart Heizen",
+        "state": {
+          "auto": "Auto",
+          "heat_pump_only": "Nur Wärmepumpe",
+          "both": "Beide",
+          "secondary_only": "Nur sekundärer Wärmeerzeuger"
+        }
+      },
+      "external_heat_generator_hot_water_status": {
+        "name": "Externer Wärmeerzeuger Status Warmwasser",
+        "state": {
+          "no_demand": "Keine Anforderung",
+          "demand": "Anforderung",
+          "standby_auto_parallel": "Bereitschaft Auto parallel",
+          "standby_auto_alternative": "Bereitschaft Auto alternativ",
+          "standby_fault": "Bereitschaft wegen Störung",
+          "standby_manual_parallel": "Bereitschaft Handbetrieb parallel",
+          "standby_due_to_manual_parallel": "Bereitschaft wegen Handbetrieb parallel",
+          "standby_utility_lock": "Bereitschaft EVU-Sperre",
+          "demand_auto_parallel": "Anforderung Auto parallel",
+          "demand_auto_alternative": "Anforderung Auto alternativ",
+          "demand_fault": "Anforderung wegen Störung",
+          "demand_manual_parallel": "Anforderung Handbetrieb parallel",
+          "demand_due_to_manual_parallel": "Anforderung wegen Handbetrieb parallel",
+          "demand_utility_lock": "Anforderung EVU-Sperre"
+        }
+      },
+      "external_heat_generator_hot_water_mode": {
+        "name": "Externer Wärmeerzeuger Betriebsart Warmwasser",
+        "state": {
+          "auto": "Auto",
+          "heat_pump_only": "Nur Wärmepumpe",
+          "both": "Beide",
+          "secondary_only": "Nur sekundärer Wärmeerzeuger"
+        }
+      },
+      "module_outdoor_temperature": {
+        "name": "Außentemperatur (Modul)"
+      },
+      "sensor_t1": {
+        "name": "Fühler T1"
+      },
+      "sensor_t2": {
+        "name": "Fühler T2"
+      },
+      "sensor_t3": {
+        "name": "Fühler T3"
+      },
+      "sensor_t4": {
+        "name": "Fühler T4"
+      },
+      "circuit_pump_run_time": {
+        "name": "Laufzeit Heizkreispumpe"
+      }
+    },
+    "binary_sensor": {
+      "hot_water_boost_active": {
+        "name": "Einmalladung Warmwasser"
+      },
+      "summer_mode": {
+        "name": "Sommerbetrieb"
+      },
+      "cooling_mode": {
+        "name": "Kühlbetrieb"
+      }
+    }
+  }
+}

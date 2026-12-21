@@ -80,6 +80,42 @@ def _circuit_flags(module: str) -> tuple[KermiBinarySensorDescription, ...]:
     )
 
 
+def _added_flags(module: str) -> tuple[KermiBinarySensorDescription, ...]:
+    """Read-only flags added for the analysis phase, named by translation key.
+
+    Diagnostic and disabled by default, like every entity added alongside them.
+    """
+    return (
+        KermiBinarySensorDescription(
+            key=f"{module}_hot_water_boost_active",
+            translation_key="hot_water_boost_active",
+            module=module,
+            component="hot_water",
+            attribute="boost_active",
+            device_class=BinarySensorDeviceClass.RUNNING,
+            entity_category=EntityCategory.DIAGNOSTIC,
+            entity_registry_enabled_default=False,
+        ),
+    )
+
+
+# The hot water module's circuit had no flags; the heating module's keep their
+# original names so nothing about the existing entities changes.
+HOT_WATER_CIRCUIT_FLAGS: tuple[KermiBinarySensorDescription, ...] = tuple(
+    KermiBinarySensorDescription(
+        key=f"storage_hot_water_heating_circuit_{attribute}",
+        translation_key=attribute,
+        module="storage_hot_water",
+        component="heating_circuit",
+        attribute=attribute,
+        device_class=BinarySensorDeviceClass.RUNNING,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+    )
+    for attribute in ("summer_mode", "cooling_mode")
+)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: KermiConfigEntry,
@@ -91,6 +127,9 @@ async def async_setup_entry(
         *BINARY_SENSORS,
         *_circuit_flags("storage_heating"),
         *_circuit_flags("universal_module"),
+        *_added_flags("storage_heating"),
+        *_added_flags("storage_hot_water"),
+        *HOT_WATER_CIRCUIT_FLAGS,
     ]
     async_add_entities(
         KermiBinarySensor(coordinator, description)

@@ -41,6 +41,179 @@
           "utility_lock": "Utility lock",
           "unavailable": "Unavailable"
         }
+      },
+      "cooling_store": {
+        "name": "Cooling store"
+      },
+      "cooling_store_setpoint": {
+        "name": "Cooling store setpoint"
+      },
+      "hot_water_temperature": {
+        "name": "Hot water temperature"
+      },
+      "hot_water_setpoint": {
+        "name": "Hot water setpoint"
+      },
+      "hot_water_constant_setpoint": {
+        "name": "Hot water constant setpoint"
+      },
+      "hot_water_boost_setpoint": {
+        "name": "One-shot charge setpoint"
+      },
+      "circuit_status": {
+        "name": "Heating circuit status",
+        "state": {
+          "off": "Off",
+          "heating": "Heating",
+          "cooling": "Cooling",
+          "dew_point": "Dew point",
+          "pump_service_run": "Pump service run",
+          "frost_protection": "Frost protection",
+          "manual": "Manual",
+          "test": "Test",
+          "initializing": "Initializing",
+          "safety_state": "Safety state"
+        }
+      },
+      "circuit_temperature": {
+        "name": "Heating circuit temperature"
+      },
+      "circuit_setpoint": {
+        "name": "Heating circuit setpoint"
+      },
+      "circuit_operating_mode": {
+        "name": "Heating circuit mode",
+        "state": {
+          "off": "Off",
+          "heating": "Heating",
+          "cooling": "Cooling"
+        }
+      },
+      "circuit_operating_type": {
+        "name": "Heating circuit operating type",
+        "state": {
+          "auto": "Auto",
+          "heating": "Heating"
+        }
+      },
+      "circuit_energy_mode": {
+        "name": "Heating circuit energy mode",
+        "state": {
+          "off": "Off",
+          "eco": "Eco",
+          "normal": "Normal",
+          "comfort": "Comfort",
+          "custom": "Custom"
+        }
+      },
+      "circuit_season_selection": {
+        "name": "Season override",
+        "state": {
+          "auto": "Auto",
+          "heating": "Heating",
+          "cooling": "Cooling",
+          "off": "Off"
+        }
+      },
+      "circuit_curve_offset": {
+        "name": "Heating curve offset"
+      },
+      "circuit_summer_threshold": {
+        "name": "Summer threshold"
+      },
+      "circuit_winter_threshold": {
+        "name": "Winter threshold"
+      },
+      "circuit_cooling_on_threshold": {
+        "name": "Cooling on threshold"
+      },
+      "circuit_cooling_off_threshold": {
+        "name": "Cooling off threshold"
+      },
+      "external_heat_generator_heating_status": {
+        "name": "External heat generator heating status",
+        "state": {
+          "no_demand": "No demand",
+          "demand": "Demand",
+          "standby_auto_parallel": "Standby, auto parallel",
+          "standby_auto_alternative": "Standby, auto alternative",
+          "standby_fault": "Standby due to fault",
+          "standby_manual_parallel": "Standby, manual parallel",
+          "standby_due_to_manual_parallel": "Standby due to manual parallel",
+          "standby_utility_lock": "Standby, utility lock",
+          "demand_auto_parallel": "Demand, auto parallel",
+          "demand_auto_alternative": "Demand, auto alternative",
+          "demand_fault": "Demand due to fault",
+          "demand_manual_parallel": "Demand, manual parallel",
+          "demand_due_to_manual_parallel": "Demand due to manual parallel",
+          "demand_utility_lock": "Demand, utility lock"
+        }
+      },
+      "external_heat_generator_heating_mode": {
+        "name": "External heat generator heating mode",
+        "state": {
+          "auto": "Auto",
+          "heat_pump_only": "Heat pump only",
+          "both": "Both",
+          "secondary_only": "Secondary generator only"
+        }
+      },
+      "external_heat_generator_hot_water_status": {
+        "name": "External heat generator hot water status",
+        "state": {
+          "no_demand": "No demand",
+          "demand": "Demand",
+          "standby_auto_parallel": "Standby, auto parallel",
+          "standby_auto_alternative": "Standby, auto alternative",
+          "standby_fault": "Standby due to fault",
+          "standby_manual_parallel": "Standby, manual parallel",
+          "standby_due_to_manual_parallel": "Standby due to manual parallel",
+          "standby_utility_lock": "Standby, utility lock",
+          "demand_auto_parallel": "Demand, auto parallel",
+          "demand_auto_alternative": "Demand, auto alternative",
+          "demand_fault": "Demand due to fault",
+          "demand_manual_parallel": "Demand, manual parallel",
+          "demand_due_to_manual_parallel": "Demand due to manual parallel",
+          "demand_utility_lock": "Demand, utility lock"
+        }
+      },
+      "external_heat_generator_hot_water_mode": {
+        "name": "External heat generator hot water mode",
+        "state": {
+          "auto": "Auto",
+          "heat_pump_only": "Heat pump only",
+          "both": "Both",
+          "secondary_only": "Secondary generator only"
+        }
+      },
+      "module_outdoor_temperature": {
+        "name": "Module outdoor temperature"
+      },
+      "sensor_t1": {
+        "name": "Sensor T1"
+      },
+      "sensor_t2": {
+        "name": "Sensor T2"
+      },
+      "sensor_t3": {
+        "name": "Sensor T3"
+      },
+      "sensor_t4": {
+        "name": "Sensor T4"
+      },
+      "circuit_pump_run_time": {
+        "name": "Circuit pump run time"
+      }
+    },
+    "binary_sensor": {
+      "hot_water_boost_active": {
+        "name": "One-shot charge"
+      },
+      "summer_mode": {
+        "name": "Summer mode"
+      },
+      "cooling_mode": {
+        "name": "Cooling mode"
       }
     }
   }
