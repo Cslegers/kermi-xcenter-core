@@ -573,6 +573,7 @@ def _all_descriptions() -> dict[str, list]:
             *sensor.HOT_WATER_CIRCUIT_SETTINGS,
             *sensor.UNIVERSAL,
             *sensor.WEB_SENSORS,
+            *sensor.WEB_EXTRA_SENSORS,
         ],
         "binary_sensor": [
             *binary_sensor.BINARY_SENSORS,
@@ -580,6 +581,7 @@ def _all_descriptions() -> dict[str, list]:
             *binary_sensor._circuit_flags("storage_heating"),  # noqa: SLF001
             *(d for m in storage for d in binary_sensor._added_flags(m)),  # noqa: SLF001
             *binary_sensor.HOT_WATER_CIRCUIT_FLAGS,
+            *binary_sensor.WEB_EXTRA_FLAGS,
         ],
         "number": [*number.NUMBERS, *number._circuit_descriptions("storage_heating")],  # noqa: SLF001
     }
@@ -606,5 +608,6 @@ def test_every_entity_is_named_by_translation(language: str) -> None:
         "storage_hot_water",
         "universal_module",
         "pv_feed",
+        "fresh_water",
     ):
         assert strings["device"][module]["name"]

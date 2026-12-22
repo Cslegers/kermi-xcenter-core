@@ -20,16 +20,20 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .const import (
     CONF_UNIT_ID_HEAT_PUMP,
     CONF_UNIT_ID_STORAGE_HEATING,
+    CONF_UNIT_ID_STORAGE_HOT_WATER,
+    CONF_WEB_CONTROLS,
     CONF_WEB_ENABLED,
     CONF_WEB_HIGH_RESOLUTION_POWER,
     CONF_WEB_PASSWORD,
     DEFAULT_UNIT_ID_HEAT_PUMP,
     DEFAULT_UNIT_ID_STORAGE_HEATING,
+    DEFAULT_UNIT_ID_STORAGE_HOT_WATER,
     DOMAIN,
     ISSUE_WEB_AUTH_FAILED,
     UNIT_ID_KEYS,
 )
 from .coordinator import KermiConfigEntry, KermiCoordinator
+from .energy import KermiEnergyImport
 from .entity import heat_pump_device_info
 from .web import KermiWebCoordinator
 
@@ -37,7 +41,9 @@ PLATFORMS = [
     Platform.BINARY_SENSOR,
     Platform.CLIMATE,
     Platform.NUMBER,
+    Platform.SELECT,
     Platform.SENSOR,
+    Platform.SWITCH,
     Platform.WATER_HEATER,
 ]
 
@@ -98,9 +104,10 @@ def _async_setup_web(
 ) -> None:
     """Start polling the web interface, if the options ask for it.
 
-    Read-only, and never in the way of the Modbus side: the first read runs in
-    the background, so a slow or unreachable web server cannot delay setup, and
-    its failures only make the web entities unavailable.
+    Read-only unless the options allow the controls, and never in the way of the
+    Modbus side: the first read runs in the background, so a slow or unreachable
+    web server cannot delay setup, and its failures only make the web entities
+    unavailable.
     """
     options = entry.options
     password = options.get(CONF_WEB_PASSWORD)
@@ -109,7 +116,10 @@ def _async_setup_web(
         return
 
     client = XCenterWebClient(
-        async_get_clientsession(hass), entry.data[CONF_HOST], password
+        async_get_clientsession(hass),
+        entry.data[CONF_HOST],
+        password,
+        allow_writes=bool(options.get(CONF_WEB_CONTROLS)),
     )
     web = XCenterWeb(
         client,
@@ -119,11 +129,16 @@ def _async_setup_web(
         circuit_address=entry.data.get(
             CONF_UNIT_ID_STORAGE_HEATING, DEFAULT_UNIT_ID_STORAGE_HEATING
         ),
+        hot_water_address=entry.data.get(
+            CONF_UNIT_ID_STORAGE_HOT_WATER, DEFAULT_UNIT_ID_STORAGE_HOT_WATER
+        ),
     )
     coordinator.web = KermiWebCoordinator(hass, entry, web)
     coordinator.high_resolution_power = bool(
         options.get(CONF_WEB_HIGH_RESOLUTION_POWER)
     )
+    if "recorder" in hass.config.components:
+        KermiEnergyImport(hass, entry, coordinator.web).async_start()
     entry.async_create_background_task(
         hass, coordinator.web.async_refresh(), "kermi_xcenter web first read"
     )

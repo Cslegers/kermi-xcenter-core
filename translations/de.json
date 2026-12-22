@@ -38,6 +38,9 @@
     },
     "pv_feed": {
       "name": "PV-Einspeisung"
+    },
+    "fresh_water": {
+      "name": "Frischwasserstation"
     }
   },
   "entity": {
@@ -248,7 +251,15 @@
           "source_low_cooling": "Energiequelle zu kalt (Kühlen)",
           "return_high_cooling": "Rücklauf zu warm (Kühlen)",
           "return_low_cooling": "Rücklauf zu kalt (Kühlen)",
-          "low_flow": "Durchfluss zu gering"
+          "low_flow": "Durchfluss zu gering",
+          "motor_overload": "Verdichtermotor überlastet",
+          "operating_limits": "Kältekreisdrücke außerhalb des Bereichs",
+          "oil_too_cold": "Öl zu kalt",
+          "defrost_temperature": "Ladekreis zu kalt für Abtauung",
+          "after_defrost": "Wartezeit nach Abtauung",
+          "min_time_between_starts": "Mindestzeit zwischen zwei Starts",
+          "min_standstill": "Mindeststandzeit",
+          "controller": "Durch Reglereinstellung blockiert"
         }
       },
       "web_charging_circuit_pressure": {
@@ -379,6 +390,123 @@
       },
       "web_thermal_power_cooling": {
         "name": "Thermische Leistung Kühlen (hochaufgelöst)"
+      },
+      "web_requested_power_heating": {
+        "name": "Leistungsanforderung Heizen"
+      },
+      "web_requested_power_hot_water": {
+        "name": "Leistungsanforderung Warmwasser"
+      },
+      "web_requested_power_cooling": {
+        "name": "Leistungsanforderung Kühlen"
+      },
+      "web_pv_power": {
+        "name": "Elektrische Leistung PV"
+      },
+      "web_pv_power_heating": {
+        "name": "Elektrische Leistung Heizen PV"
+      },
+      "web_pv_power_hot_water": {
+        "name": "Elektrische Leistung Warmwasser PV"
+      },
+      "web_pv_power_cooling": {
+        "name": "Elektrische Leistung Kühlen PV"
+      },
+      "web_compressor_starts": {
+        "name": "Verdichterstarts"
+      },
+      "web_compressor_starts_24h": {
+        "name": "Verdichterstarts letzte 24 Stunden"
+      },
+      "web_state_since": {
+        "name": "Status seit"
+      },
+      "web_suction_temperature": {
+        "name": "Sauggastemperatur"
+      },
+      "web_hot_gas_temperature": {
+        "name": "Heißgastemperatur"
+      },
+      "web_oil_temperature": {
+        "name": "Öltemperatur Verdichter"
+      },
+      "web_subcooling_temperature": {
+        "name": "Unterkühlungstemperatur"
+      },
+      "web_after_evaporator_temperature": {
+        "name": "Temperatur nach Verdampfer"
+      },
+      "web_evaporator_surface_temperature": {
+        "name": "Verdampferoberflächentemperatur"
+      },
+      "web_evaporation_temperature": {
+        "name": "Verdampfungstemperatur"
+      },
+      "web_condensation_temperature": {
+        "name": "Kondensationstemperatur"
+      },
+      "web_low_pressure": {
+        "name": "Niederdruck Kältekreis"
+      },
+      "web_high_pressure": {
+        "name": "Hochdruck Kältekreis"
+      },
+      "web_fan_speed": {
+        "name": "Erforderliche Lüfterdrehzahl"
+      },
+      "web_charging_pump_output": {
+        "name": "Leistung Speicherladepumpe"
+      },
+      "web_required_flow_rate": {
+        "name": "Erforderlicher Durchfluss"
+      },
+      "web_temperature_spread": {
+        "name": "Temperaturspreizung"
+      },
+      "web_heater_power": {
+        "name": "Leistung Heizstab"
+      },
+      "web_heater_pv_power": {
+        "name": "Leistung Heizstab PV"
+      },
+      "web_s0_power": {
+        "name": "Leistung S0-Zähler"
+      },
+      "web_fresh_water_heat": {
+        "name": "Wärmemenge"
+      },
+      "web_fresh_water_power": {
+        "name": "Zapfleistung"
+      },
+      "web_fresh_water_flow_rate": {
+        "name": "Durchfluss"
+      },
+      "web_fresh_water_temperature": {
+        "name": "Warmwassertemperatur"
+      },
+      "web_fresh_water_setpoint": {
+        "name": "Solltemperatur Zapfung"
+      },
+      "web_fresh_water_circulation_temperature": {
+        "name": "Zirkulationstemperatur"
+      },
+      "web_fresh_water_primary_pump_output": {
+        "name": "Drehzahl Primärpumpe"
+      },
+      "web_fresh_water_primary_pump_hours": {
+        "name": "Laufzeit Primärpumpe"
+      },
+      "web_fresh_water_circulation_pump_hours": {
+        "name": "Laufzeit Zirkulationspumpe"
+      },
+      "web_smart_grid_state": {
+        "name": "Smart-Grid-Status",
+        "state": {
+          "blocked": "Gesperrt",
+          "normal": "Normalbetrieb",
+          "boost": "Verstärkter Betrieb",
+          "max_boost": "Maximaler Betrieb"
+        }
       }
     },
     "binary_sensor": {
@@ -399,6 +527,21 @@
       },
       "photovoltaic_feed_in_mismatch": {
         "name": "PV-Einspeisung Abweichung"
+      },
+      "web_defrosting": {
+        "name": "Abtauung"
+      },
+      "web_global_warning": {
+        "name": "Warnung"
+      },
+      "web_utility_lock": {
+        "name": "EVU-Sperre"
+      },
+      "web_sg_ready_2": {
+        "name": "SG-Ready-Eingang 2"
+      },
+      "web_fresh_water_circulation_pump": {
+        "name": "Zirkulationspumpe"
       }
     },
     "number": {
@@ -428,6 +571,18 @@
       },
       "curve_offset": {
         "name": "Parallelverschiebung Heizkurve"
+      },
+      "fresh_water_setpoint": {
+        "name": "Zapftemperatur"
+      },
+      "circulation_minimum_temperature": {
+        "name": "Minimale Zirkulationstemperatur"
+      },
+      "offset_eco": {
+        "name": "Verschiebung Eco"
+      },
+      "offset_comfort": {
+        "name": "Verschiebung Comfort"
       }
     },
     "climate": {
@@ -439,21 +594,50 @@
       "hot_water": {
         "name": "Warmwasser"
       }
+    },
+    "select": {
+      "circulation_mode": {
+        "name": "Zirkulationsmodus",
+        "state": {
+          "on_demand": "Auf Anforderung",
+          "temperature": "Nach Temperatur",
+          "continuous": "Dauerbetrieb",
+          "off": "Aus"
+        }
+      },
+      "heating_mode": {
+        "name": "Heizmodus Auswahl",
+        "state": {
+          "curve": "Heizkurve",
+          "fixed": "Festwert",
+          "off": "Aus"
+        }
+      }
+    },
+    "switch": {
+      "present": {
+        "name": "Anwesend"
+      },
+      "whisper_mode": {
+        "name": "Flüstermodus"
+      }
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Webinterface (nur lesen)",
-        "description": "Optional Werte aus dem Webinterface des x-center lesen, die Modbus nicht liefert: Heizmodus und Heizkurve, Mischer-Öffnung, Grund einer Verdichter-Blockierung, Anlagendruck, Alarmzustand und Leistungen in 0,01 kW. Es wird nie etwas an die Steuerung geschrieben. Die Modbus-Entitäten arbeiten unabhängig davon weiter.",
+        "title": "Webinterface",
+        "description": "Optional Werte aus dem Webinterface des x-center lesen, die Modbus nicht liefert: Heizmodus und Heizkurve, Mischer-Öffnung, Grund einer Verdichter-Blockierung, Anlagendruck, Alarmzustand, Leistungen in 0,01 kW und die gespeicherte Energie. An die Steuerung wird nur geschrieben, wenn du es unten erlaubst. Die Modbus-Entitäten arbeiten unabhängig davon weiter.",
         "data": {
           "web_enabled": "Webinterface lesen",
           "web_password": "Passwort des Webinterface",
-          "web_high_resolution_power": "Hochauflösende Leistungswerte"
+          "web_high_resolution_power": "Hochauflösende Leistungswerte",
+          "web_controls": "Ändern von Einstellungen erlauben"
         },
         "data_description": {
           "web_password": "Das Passwort, mit dem du dich am Webinterface des x-center anmeldest. Leer lassen, um das gespeicherte beizubehalten.",
-          "web_high_resolution_power": "Zusätzlich die vorhandenen Leistungssensoren mit 0,01 kW aus dem Webinterface statt der auf 0,1 kW abgeschnittenen Modbus-Werte melden. Fällt auf Modbus zurück, wenn das Webinterface keinen Wert liefert. Entitäts-IDs und Statistiken bleiben erhalten. Die hochaufgelösten Leistungs- und COP-Sensoren gibt es in jedem Fall."
+          "web_high_resolution_power": "Zusätzlich die vorhandenen Leistungssensoren mit 0,01 kW aus dem Webinterface statt der auf 0,1 kW abgeschnittenen Modbus-Werte melden. Fällt auf Modbus zurück, wenn das Webinterface keinen Wert liefert. Entitäts-IDs und Statistiken bleiben erhalten. Die hochaufgelösten Leistungs- und COP-Sensoren gibt es in jedem Fall.",
+          "web_controls": "Fügt Bedienelemente für Anwesenheit, Flüstermodus, Zapftemperatur, Zirkulation, Heizmodus und die Verschiebungen Eco und Comfort hinzu, soweit die Steuerung sie anbietet. Aus: Über das Webinterface wird nie etwas geschrieben. Die Szenen der Steuerung können dieselben Werte wieder ändern."
         }
       }
     },
@@ -467,6 +651,14 @@
     "web_auth_failed": {
       "title": "x-center-Webinterface hat das Passwort abgelehnt",
       "description": "Das Webinterface des Kermi x-center hat das gespeicherte Passwort nicht angenommen, daher werden die Web-Werte nicht mehr gelesen. Die Modbus-Entitäten sind davon nicht betroffen. Öffne die Optionen der Integration und gib das Passwort erneut ein."
+    }
+  },
+  "exceptions": {
+    "web_fixed_setpoint_missing": {
+      "message": "Am x-center ist kein fester Heizsollwert eingestellt, die Heizung würde also ausgehen. Stelle ihn zuerst im Webinterface ein."
+    },
+    "web_write_failed": {
+      "message": "Das x-center hat die Änderung nicht übernommen: {error}"
     }
   }
 }

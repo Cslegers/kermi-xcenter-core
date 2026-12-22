@@ -6,11 +6,14 @@ and the photovoltaic feed-in register show up as their own devices rather than
 crowding the heat pump.
 """
 
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import callback
 from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.entity import EntityDescription
+from homeassistant.helpers.entity import Entity, EntityDescription
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
@@ -141,3 +144,67 @@ class KermiWebEntity(CoordinatorEntity[KermiWebCoordinator]):
     def available(self) -> bool:
         """Whether the last web read succeeded and produced a reading."""
         return super().available and self.coordinator.data is not None
+
+
+class KermiWebControlEntity(KermiWebEntity):
+    """A setting on the web interface."""
+
+    def __init__(
+        self,
+        coordinator: KermiWebCoordinator,
+        description: EntityDescription,
+        module: str,
+        control: str,
+    ) -> None:
+        """Initialize the entity for the setting *control* of the library."""
+        super().__init__(coordinator, description, module)
+        self._control = control
+
+    @property
+    def available(self) -> bool:
+        """Whether the current value is known."""
+        return super().available and self._current is not None
+
+    @property
+    def _current(self) -> bool | float | None:
+        """The setting's value as last read."""
+        return self.coordinator.data.controls.get(self._control)
+
+    async def _async_set(self, value: bool | float) -> None:
+        """Change the setting; raises if the controller does not take it."""
+        await self.coordinator.async_write_control(self._control, value)
+
+
+@callback
+def async_add_web_extras[DescriptionT: EntityDescription](
+    entry: KermiConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+    descriptions: Iterable[DescriptionT],
+    extra_key: Callable[[DescriptionT], str],
+    create: Callable[[KermiWebCoordinator, DescriptionT], Entity],
+    *,
+    controls: bool = False,
+) -> None:
+    """Add the entities whose datapoint this controller lists, once it has.
+
+    With *controls* the keys are those of the settings it offers, of which there
+    are none unless the options allow changing them.
+
+    The web interface is first read in the background, after the platforms are
+    set up, so what it offers is not known yet when they are.
+    """
+    if (web := entry.runtime_data.web) is None:
+        return
+    waiting = {extra_key(description): description for description in descriptions}
+
+    @callback
+    def add_listed() -> None:
+        if web.data is None:
+            return
+        offered = web.data.controls if controls else web.data.extra
+        listed = [key for key in waiting if key in offered]
+        if listed:
+            async_add_entities([create(web, waiting.pop(key)) for key in listed])
+
+    add_listed()
+    entry.async_on_unload(web.async_add_listener(add_listed))

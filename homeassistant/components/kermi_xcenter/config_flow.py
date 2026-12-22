@@ -30,6 +30,7 @@ from homeassistant.helpers.selector import (
 
 from .const import (
     CONF_UNIT_ID_HEAT_PUMP,
+    CONF_WEB_CONTROLS,
     CONF_WEB_ENABLED,
     CONF_WEB_HIGH_RESOLUTION_POWER,
     CONF_WEB_PASSWORD,
@@ -63,7 +64,7 @@ STEP_USER = vol.Schema(
 
 
 class KermiOptionsFlow(OptionsFlowWithReload):
-    """Switch the read-only web interface part on or off.
+    """Switch the web interface part, and the controls in it, on or off.
 
     The password is checked by logging in and listing the devices, both read
     only, before it is stored. Leaving the password empty keeps the one already
@@ -94,6 +95,7 @@ class KermiOptionsFlow(OptionsFlowWithReload):
                         CONF_WEB_HIGH_RESOLUTION_POWER: user_input[
                             CONF_WEB_HIGH_RESOLUTION_POWER
                         ],
+                        CONF_WEB_CONTROLS: user_input[CONF_WEB_CONTROLS],
                     }
                 )
 
@@ -109,6 +111,9 @@ class KermiOptionsFlow(OptionsFlowWithReload):
                 vol.Required(
                     CONF_WEB_HIGH_RESOLUTION_POWER,
                     default=options.get(CONF_WEB_HIGH_RESOLUTION_POWER, False),
+                ): BooleanSelector(),
+                vol.Required(
+                    CONF_WEB_CONTROLS, default=options.get(CONF_WEB_CONTROLS, False)
                 ): BooleanSelector(),
             }
         )

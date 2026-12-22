@@ -38,6 +38,9 @@
     },
     "pv_feed": {
       "name": "Photovoltaic feed-in"
+    },
+    "fresh_water": {
+      "name": "Fresh water station"
     }
   },
   "entity": {
@@ -248,7 +251,15 @@
           "source_low_cooling": "Source too cold (cooling)",
           "return_high_cooling": "Return too warm (cooling)",
           "return_low_cooling": "Return too cold (cooling)",
-          "low_flow": "Flow too low"
+          "low_flow": "Flow too low",
+          "motor_overload": "Compressor motor overloaded",
+          "operating_limits": "Refrigerant pressures out of range",
+          "oil_too_cold": "Oil too cold",
+          "defrost_temperature": "Charging circuit too cold for defrosting",
+          "after_defrost": "Waiting after defrosting",
+          "min_time_between_starts": "Minimum time between starts",
+          "min_standstill": "Minimum standstill",
+          "controller": "Blocked by controller settings"
         }
       },
       "web_charging_circuit_pressure": {
@@ -379,6 +390,123 @@
       },
       "web_thermal_power_cooling": {
         "name": "Thermal power cooling (high resolution)"
+      },
+      "web_requested_power_heating": {
+        "name": "Requested power heating"
+      },
+      "web_requested_power_hot_water": {
+        "name": "Requested power hot water"
+      },
+      "web_requested_power_cooling": {
+        "name": "Requested power cooling"
+      },
+      "web_pv_power": {
+        "name": "Electrical power from photovoltaics"
+      },
+      "web_pv_power_heating": {
+        "name": "Electrical power heating from photovoltaics"
+      },
+      "web_pv_power_hot_water": {
+        "name": "Electrical power hot water from photovoltaics"
+      },
+      "web_pv_power_cooling": {
+        "name": "Electrical power cooling from photovoltaics"
+      },
+      "web_compressor_starts": {
+        "name": "Compressor starts"
+      },
+      "web_compressor_starts_24h": {
+        "name": "Compressor starts in the last 24 hours"
+      },
+      "web_state_since": {
+        "name": "State since"
+      },
+      "web_suction_temperature": {
+        "name": "Suction gas temperature"
+      },
+      "web_hot_gas_temperature": {
+        "name": "Hot gas temperature"
+      },
+      "web_oil_temperature": {
+        "name": "Compressor oil temperature"
+      },
+      "web_subcooling_temperature": {
+        "name": "Subcooling temperature"
+      },
+      "web_after_evaporator_temperature": {
+        "name": "Temperature after evaporator"
+      },
+      "web_evaporator_surface_temperature": {
+        "name": "Evaporator surface temperature"
+      },
+      "web_evaporation_temperature": {
+        "name": "Evaporation temperature"
+      },
+      "web_condensation_temperature": {
+        "name": "Condensation temperature"
+      },
+      "web_low_pressure": {
+        "name": "Refrigerant low pressure"
+      },
+      "web_high_pressure": {
+        "name": "Refrigerant high pressure"
+      },
+      "web_fan_speed": {
+        "name": "Required fan speed"
+      },
+      "web_charging_pump_output": {
+        "name": "Charging pump output"
+      },
+      "web_required_flow_rate": {
+        "name": "Required flow rate"
+      },
+      "web_temperature_spread": {
+        "name": "Temperature spread"
+      },
+      "web_heater_power": {
+        "name": "Heating element power"
+      },
+      "web_heater_pv_power": {
+        "name": "Heating element power from photovoltaics"
+      },
+      "web_s0_power": {
+        "name": "S0 meter power"
+      },
+      "web_fresh_water_heat": {
+        "name": "Heat delivered"
+      },
+      "web_fresh_water_power": {
+        "name": "Tapping power"
+      },
+      "web_fresh_water_flow_rate": {
+        "name": "Flow rate"
+      },
+      "web_fresh_water_temperature": {
+        "name": "Hot water temperature"
+      },
+      "web_fresh_water_setpoint": {
+        "name": "Hot water setpoint"
+      },
+      "web_fresh_water_circulation_temperature": {
+        "name": "Circulation temperature"
+      },
+      "web_fresh_water_primary_pump_output": {
+        "name": "Primary pump output"
+      },
+      "web_fresh_water_primary_pump_hours": {
+        "name": "Primary pump run time"
+      },
+      "web_fresh_water_circulation_pump_hours": {
+        "name": "Circulation pump run time"
+      },
+      "web_smart_grid_state": {
+        "name": "Smart grid state",
+        "state": {
+          "blocked": "Blocked",
+          "normal": "Normal",
+          "boost": "Boost",
+          "max_boost": "Maximum boost"
+        }
       }
     },
     "binary_sensor": {
@@ -399,6 +527,21 @@
       },
       "photovoltaic_feed_in_mismatch": {
         "name": "Photovoltaic feed-in mismatch"
+      },
+      "web_defrosting": {
+        "name": "Defrosting"
+      },
+      "web_global_warning": {
+        "name": "Warning"
+      },
+      "web_utility_lock": {
+        "name": "Utility lock"
+      },
+      "web_sg_ready_2": {
+        "name": "SG Ready input 2"
+      },
+      "web_fresh_water_circulation_pump": {
+        "name": "Circulation pump"
       }
     },
     "number": {
@@ -428,6 +571,18 @@
       },
       "curve_offset": {
         "name": "Heating curve offset"
+      },
+      "fresh_water_setpoint": {
+        "name": "Tap water temperature"
+      },
+      "circulation_minimum_temperature": {
+        "name": "Minimum circulation temperature"
+      },
+      "offset_eco": {
+        "name": "Eco offset"
+      },
+      "offset_comfort": {
+        "name": "Comfort offset"
       }
     },
     "climate": {
@@ -439,21 +594,50 @@
       "hot_water": {
         "name": "Hot water"
       }
+    },
+    "select": {
+      "circulation_mode": {
+        "name": "Circulation mode",
+        "state": {
+          "on_demand": "On demand",
+          "temperature": "By temperature",
+          "continuous": "Continuous",
+          "off": "Off"
+        }
+      },
+      "heating_mode": {
+        "name": "Heating mode selection",
+        "state": {
+          "curve": "Heating curve",
+          "fixed": "Fixed setpoint",
+          "off": "Off"
+        }
+      }
+    },
+    "switch": {
+      "present": {
+        "name": "At home"
+      },
+      "whisper_mode": {
+        "name": "Whisper mode"
+      }
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Web interface (read-only)",
-        "description": "Optionally read values Modbus does not provide from the x-center's web interface: heating mode and curve, mixer position, compressor block reason, system pressure, alarm level and power at 0.01 kW. Nothing is ever written to the controller. Modbus entities keep working whatever happens here.",
+        "title": "Web interface",
+        "description": "Optionally read values Modbus does not provide from the x-center's web interface: heating mode and curve, mixer position, compressor block reason, system pressure, alarm level, power at 0.01 kW and the stored energy. Nothing is written to the controller unless you allow it below. Modbus entities keep working whatever happens here.",
         "data": {
           "web_enabled": "Read the web interface",
           "web_password": "Web interface password",
-          "web_high_resolution_power": "High-resolution power"
+          "web_high_resolution_power": "High-resolution power",
+          "web_controls": "Allow changing settings"
         },
         "data_description": {
           "web_password": "The password you log in to the x-center's web interface with. Leave empty to keep the one already stored.",
-          "web_high_resolution_power": "Also make the existing power sensors report the web interface's 0.01 kW values instead of the Modbus values truncated to 0.1 kW, falling back to Modbus when the web interface has no value. Entity IDs and statistics stay. The high-resolution power and COP sensors exist either way."
+          "web_high_resolution_power": "Also make the existing power sensors report the web interface's 0.01 kW values instead of the Modbus values truncated to 0.1 kW, falling back to Modbus when the web interface has no value. Entity IDs and statistics stay. The high-resolution power and COP sensors exist either way.",
+          "web_controls": "Adds controls for home/away, whisper mode, tap water temperature, circulation, heating mode and the Eco and Comfort offsets, where your controller offers them. Off: nothing is ever written through the web interface. The controller's own scenes may set the same values again."
         }
       }
     },
@@ -467,6 +651,14 @@
     "web_auth_failed": {
       "title": "x-center web interface rejected the password",
       "description": "The Kermi x-center web interface did not accept the stored password, so the web values are no longer read. Modbus entities are not affected. Open the integration's options and enter the password again."
+    }
+  },
+  "exceptions": {
+    "web_fixed_setpoint_missing": {
+      "message": "The fixed heating setpoint is not set on the x-center, so this would stop the heating. Set it in the web interface first."
+    },
+    "web_write_failed": {
+      "message": "The x-center did not take the change: {error}"
     }
   }
 }

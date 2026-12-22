@@ -41,13 +41,15 @@ DEFAULT_UNIT_IDS: Final[dict[str, int]] = {
 # with the compressor, so poll at a fixed short interval.
 SCAN_INTERVAL: Final = timedelta(seconds=30)
 
-# -- web interface (optional, read-only) -------------------------------------
+# -- web interface (optional) -------------------------------------
 #
 # Set in the options flow. With the web part off the integration behaves
 # exactly as it does without these options.
 CONF_WEB_ENABLED: Final = "web_enabled"
 CONF_WEB_PASSWORD: Final = "web_password"
 CONF_WEB_HIGH_RESOLUTION_POWER: Final = "web_high_resolution_power"
+# Off by default: without it nothing is ever written through the web interface.
+CONF_WEB_CONTROLS: Final = "web_controls"
 
 # The web interface is polled on its own schedule, never faster than every
 # 10 seconds; it is a small embedded web server shared with the user's browser.

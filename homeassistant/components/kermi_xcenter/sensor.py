@@ -36,7 +36,9 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import (
     PERCENTAGE,
+    REVOLUTIONS_PER_MINUTE,
     EntityCategory,
+    UnitOfEnergy,
     UnitOfPower,
     UnitOfPressure,
     UnitOfTemperature,
@@ -52,6 +54,7 @@ from .entity import (
     HOT_WATER,
     KermiEntity,
     KermiWebEntity,
+    async_add_web_extras,
     module_serves,
 )
 from .web import KermiWebCoordinator
@@ -583,6 +586,13 @@ async def async_setup_entry(
             for description in WEB_SENSORS
             if getattr(coordinator.device, description.module, None) is not None
         )
+    async_add_web_extras(
+        entry,
+        async_add_entities,
+        WEB_EXTRA_SENSORS,
+        lambda description: description.extra,
+        KermiWebSensor,
+    )
 
 
 class KermiSensor(KermiEntity, SensorEntity):
@@ -792,6 +802,7 @@ WEB_SENSORS: tuple[KermiWebSensorDescription, ...] = (
         ),
         entity_category=None,
         entity_registry_enabled_default=True,
+        suggested_display_precision=1,
     ),
     _web_temperature(
         "web_error_setpoint_heating", lambda reading: reading.error_setpoint_heating
@@ -812,6 +823,160 @@ WEB_SENSORS: tuple[KermiWebSensorDescription, ...] = (
         available_fn=lambda reading: reading.cop is not None,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=2,
+    ),
+)
+
+
+@dataclass(frozen=True, kw_only=True)
+class KermiWebExtraDescription(KermiWebSensorDescription):
+    """Describes a web value that exists only where the controller lists it."""
+
+    extra: str
+    """Key of the value in the library's ``WEB_EXTRAS``."""
+
+
+#: What the controller makes of its two SG Ready inputs. Two other projects read
+#: the numbers this way; only 2, normal operation, has been seen here.
+_SMART_GRID = {0: "blocked", 1: "normal", 2: "normal", 3: "boost", 4: "max_boost"}
+
+
+def _extra(
+    extra: str,
+    module: str = "heat_pump",
+    *,
+    key: str | None = None,
+    enabled: bool = True,
+    value_map: dict[int, str] | None = None,
+    **kwargs: Any,
+) -> KermiWebExtraDescription:
+    """Describe one extra value; one disabled by default is a diagnostic."""
+
+    def value(reading: WebReading) -> Any:
+        current = reading.extra.get(extra)
+        return current if value_map is None else value_map.get(current)
+
+    if value_map is None and "device_class" not in kwargs:
+        kwargs.setdefault("state_class", SensorStateClass.MEASUREMENT)
+    return KermiWebExtraDescription(
+        key=f"web_{extra}",
+        translation_key=f"web_{key or extra}",
+        module=module,
+        extra=extra,
+        value_fn=value,
+        entity_category=None if enabled else EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=enabled,
+        **kwargs,
+    )
+
+
+def _measured(
+    device_class: SensorDeviceClass, unit: str, precision: int
+) -> dict[str, Any]:
+    return {
+        "device_class": device_class,
+        "native_unit_of_measurement": unit,
+        "state_class": SensorStateClass.MEASUREMENT,
+        "suggested_display_precision": precision,
+    }
+
+
+_KILOWATT = _measured(SensorDeviceClass.POWER, UnitOfPower.KILO_WATT, 2)
+_WATT = _measured(SensorDeviceClass.POWER, UnitOfPower.WATT, 0)
+_CELSIUS = _measured(SensorDeviceClass.TEMPERATURE, UnitOfTemperature.CELSIUS, 1)
+_BAR = _measured(SensorDeviceClass.PRESSURE, UnitOfPressure.BAR, 2)
+_FLOW = _measured(
+    SensorDeviceClass.VOLUME_FLOW_RATE, UnitOfVolumeFlowRate.LITERS_PER_MINUTE, 1
+)
+_HOURS = {
+    "device_class": SensorDeviceClass.DURATION,
+    "native_unit_of_measurement": UnitOfTime.HOURS,
+    "state_class": SensorStateClass.TOTAL_INCREASING,
+    "suggested_display_precision": 0,
+}
+
+WEB_EXTRA_SENSORS: tuple[KermiWebExtraDescription, ...] = (
+    _extra("requested_power_heating", **_KILOWATT),
+    _extra("requested_power_hot_water", **_KILOWATT),
+    _extra("requested_power_cooling", enabled=False, **_KILOWATT),
+    _extra("pv_power", **_KILOWATT),
+    _extra("pv_power_heating", enabled=False, **_KILOWATT),
+    _extra("pv_power_hot_water", enabled=False, **_KILOWATT),
+    _extra("pv_power_cooling", enabled=False, **_KILOWATT),
+    _extra("compressor_starts", state_class=SensorStateClass.TOTAL_INCREASING),
+    _extra("compressor_starts_24h"),
+    _extra("state_since", enabled=False, device_class=SensorDeviceClass.TIMESTAMP),
+    # Refrigerant circuit: for finding faults, so opt-in.
+    *(
+        _extra(f"{name}_temperature", enabled=False, **_CELSIUS)
+        for name in (
+            "suction",
+            "hot_gas",
+            "oil",
+            "subcooling",
+            "after_evaporator",
+            "evaporator_surface",
+            "evaporation",
+            "condensation",
+        )
+    ),
+    _extra("low_pressure", enabled=False, **_BAR),
+    _extra("high_pressure", enabled=False, **_BAR),
+    _extra(
+        "fan_speed",
+        enabled=False,
+        native_unit_of_measurement=REVOLUTIONS_PER_MINUTE,
+        suggested_display_precision=0,
+    ),
+    _extra(
+        "charging_pump_output",
+        enabled=False,
+        native_unit_of_measurement=PERCENTAGE,
+        suggested_display_precision=0,
+    ),
+    _extra("required_flow_rate", enabled=False, **_FLOW),
+    # A difference in kelvin: with the temperature device class a unit
+    # conversion would shift it.
+    _extra(
+        "temperature_spread",
+        enabled=False,
+        native_unit_of_measurement=UnitOfTemperature.KELVIN,
+        suggested_display_precision=1,
+    ),
+    *(
+        _extra(f"{module}_{key}", module, key=key, enabled=enabled, **_WATT)
+        for module in ("storage_heating", "storage_hot_water")
+        for key, enabled in (("heater_power", True), ("heater_pv_power", False))
+    ),
+    _extra(
+        "smart_grid_state",
+        value_map=_SMART_GRID,
+        device_class=SensorDeviceClass.ENUM,
+        options=list(dict.fromkeys(_SMART_GRID.values())),
+    ),
+    _extra("s0_power", enabled=False, **_WATT),
+    _extra(
+        "fresh_water_heat",
+        "fresh_water",
+        device_class=SensorDeviceClass.ENERGY,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        suggested_display_precision=0,
+    ),
+    _extra("fresh_water_power", "fresh_water", **_KILOWATT),
+    _extra("fresh_water_flow_rate", "fresh_water", **_FLOW),
+    _extra("fresh_water_temperature", "fresh_water", **_CELSIUS),
+    _extra("fresh_water_setpoint", "fresh_water", **_CELSIUS),
+    _extra("fresh_water_circulation_temperature", "fresh_water", **_CELSIUS),
+    _extra(
+        "fresh_water_primary_pump_output",
+        "fresh_water",
+        enabled=False,
+        native_unit_of_measurement=PERCENTAGE,
+        suggested_display_precision=0,
+    ),
+    _extra("fresh_water_primary_pump_hours", "fresh_water", enabled=False, **_HOURS),
+    _extra(
+        "fresh_water_circulation_pump_hours", "fresh_water", enabled=False, **_HOURS
     ),
 )
 

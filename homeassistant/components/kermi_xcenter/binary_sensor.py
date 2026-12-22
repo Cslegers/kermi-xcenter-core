@@ -14,7 +14,15 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from .coordinator import KermiConfigEntry, KermiCoordinator
-from .entity import HEATING_CIRCUIT, HOT_WATER, KermiEntity, module_serves
+from .entity import (
+    HEATING_CIRCUIT,
+    HOT_WATER,
+    KermiEntity,
+    KermiWebEntity,
+    async_add_web_extras,
+    module_serves,
+)
+from .web import KermiWebCoordinator
 
 #: How far apart the feed-in value and register 301 must be to count, in watts.
 PV_FEED_MISMATCH_THRESHOLD = 100
@@ -50,6 +58,52 @@ BINARY_SENSORS: tuple[KermiBinarySensorDescription, ...] = (
         module="heat_pump",
         component="pv_modulation",
         attribute="active",
+        device_class=BinarySensorDeviceClass.RUNNING,
+    ),
+)
+
+
+@dataclass(frozen=True, kw_only=True)
+class KermiWebBinarySensorDescription(BinarySensorEntityDescription):
+    """Describes a flag from the web interface, where the controller lists it."""
+
+    module: str
+    extra: str
+    """Key of the value in the library's ``WEB_EXTRAS``."""
+
+
+WEB_EXTRA_FLAGS: tuple[KermiWebBinarySensorDescription, ...] = (
+    KermiWebBinarySensorDescription(
+        key="web_defrosting",
+        translation_key="web_defrosting",
+        module="heat_pump",
+        extra="defrosting",
+        device_class=BinarySensorDeviceClass.RUNNING,
+    ),
+    KermiWebBinarySensorDescription(
+        key="web_global_warning",
+        translation_key="web_global_warning",
+        module="heat_pump",
+        extra="global_warning",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+    ),
+    KermiWebBinarySensorDescription(
+        key="web_utility_lock",
+        translation_key="web_utility_lock",
+        module="heat_pump",
+        extra="utility_lock",
+    ),
+    KermiWebBinarySensorDescription(
+        key="web_sg_ready_2",
+        translation_key="web_sg_ready_2",
+        module="heat_pump",
+        extra="sg_ready_2",
+    ),
+    KermiWebBinarySensorDescription(
+        key="web_fresh_water_circulation_pump",
+        translation_key="web_fresh_water_circulation_pump",
+        module="fresh_water",
+        extra="fresh_water_circulation_pump",
         device_class=BinarySensorDeviceClass.RUNNING,
     ),
 )
@@ -144,6 +198,13 @@ async def async_setup_entry(
     )
     if device.heat_pump is not None and device.pv_feed is not None:
         async_add_entities([KermiPvFeedMismatchBinarySensor(coordinator)])
+    async_add_web_extras(
+        entry,
+        async_add_entities,
+        WEB_EXTRA_FLAGS,
+        lambda description: description.extra,
+        KermiWebBinarySensor,
+    )
 
 
 class KermiBinarySensor(KermiEntity, BinarySensorEntity):
@@ -165,6 +226,30 @@ class KermiBinarySensor(KermiEntity, BinarySensorEntity):
     def is_on(self) -> bool | None:
         """Return the current state."""
         return self._value(self.entity_description.attribute)
+
+
+class KermiWebBinarySensor(KermiWebEntity, BinarySensorEntity):
+    """A flag from the web interface."""
+
+    entity_description: KermiWebBinarySensorDescription
+
+    def __init__(
+        self,
+        coordinator: KermiWebCoordinator,
+        description: KermiWebBinarySensorDescription,
+    ) -> None:
+        """Initialize the binary sensor."""
+        super().__init__(coordinator, description, description.module)
+
+    @property
+    def is_on(self) -> bool | None:
+        """Return the current state."""
+        reading = self.coordinator.data
+        return (
+            None
+            if reading is None
+            else reading.extra.get(self.entity_description.extra)
+        )
 
 
 class KermiPvFeedMismatchBinarySensor(KermiEntity, BinarySensorEntity):

@@ -24,7 +24,11 @@ protocol lives in
 and is pulled in through `requirements`, as core's architecture expects; this
 repository holds only the Home Assistant layer.
 
-Platforms: `sensor`, `binary_sensor`, `climate`, `water_heater`, `number`.
+Platforms: `sensor`, `binary_sensor`, `climate`, `water_heater`, `number`,
+`select`, `switch`.
+
+Values Modbus does not serve can optionally be read from the controller's web
+interface. Changing settings there is a separate option, off by default.
 
 ## Design notes
 

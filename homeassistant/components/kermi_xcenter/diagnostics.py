@@ -2,13 +2,16 @@
 
 The web interface's raw values are the point: when a web entity shows unknown,
 they say whether the controller sent nothing, an error text or a value the
-integration does not decode. The web password is redacted.
+integration does not decode. The catalogue lists every datapoint the controller
+has, including those no entity uses yet. The web password is redacted, and
+datapoints that identify the installation are listed without a value.
 """
 
 from dataclasses import asdict
 from typing import Any
 
 from kermi_xcenter_modbus import web_client
+from kermi_xcenter_modbus.web_client import DiscoveredDevice, WebError
 
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.core import HomeAssistant
@@ -16,6 +19,7 @@ from homeassistant.core import HomeAssistant
 from .const import CONF_WEB_PASSWORD
 from .coordinator import KermiConfigEntry
 from .entity import HEATING_CIRCUIT, HOT_WATER, module_serves
+from .web import KermiWebCoordinator
 
 TO_REDACT = {CONF_WEB_PASSWORD}
 
@@ -25,6 +29,62 @@ _DATAPOINT_NAMES = {
     for name, value in vars(web_client).items()
     if name.startswith("DP_") and isinstance(value, str)
 }
+
+
+def _catalogue_value(value: Any) -> Any:
+    """Return numbers and flags as sent, and only the kind of anything else.
+
+    Free text can hold anything the owner or installer typed in.
+    """
+    if value is None or value == "NaN" or isinstance(value, bool | int | float):
+        return value
+    return f"<{'text' if isinstance(value, str) else type(value).__name__}>"
+
+
+def _catalogue_device(device: DiscoveredDevice) -> dict[str, Any]:
+    """Describe one device's datapoints; ``value`` is absent if none was sent."""
+    return {
+        "address": device.address,
+        "device_type": device.device_type,
+        "name": device.name,
+        "datapoints": [
+            {
+                "config_id": datapoint.config_id,
+                "well_known_name": datapoint.well_known_name,
+                "display_name": datapoint.display_name,
+                "unit": datapoint.unit,
+                "user_level": datapoint.user_level,
+                "hidden": datapoint.hidden,
+            }
+            | (
+                {"value": _catalogue_value(device.values[datapoint.config_id])}
+                if datapoint.config_id in device.values
+                else {}
+            )
+            for datapoint in device.datapoints
+        ],
+    }
+
+
+async def _async_catalogue(coordinator: KermiWebCoordinator) -> dict[str, Any]:
+    """Ask the controller what it offers; a failure is part of the answer."""
+    try:
+        devices = await coordinator.async_discover()
+    except WebError as err:
+        return {"error": str(err)}
+    listed = {
+        datapoint.config_id for device in devices for datapoint in device.datapoints
+    }
+    return {
+        "devices": [_catalogue_device(device) for device in devices],
+        # Datapoints an entity reads that this controller does not list.
+        "used_but_not_listed": sorted(
+            name
+            for config_id, name in _DATAPOINT_NAMES.items()
+            if config_id not in listed
+        ),
+    }
+
 
 _MODULES = ("heat_pump", "storage_heating", "storage_hot_water", "universal_module")
 
@@ -61,6 +121,7 @@ async def async_get_config_entry_diagnostics(
             "decoded": None
             if reading is None
             else {key: value for key, value in asdict(reading).items() if key != "raw"},
+            "catalogue": await _async_catalogue(web_coordinator),
         }
     return {
         "entry": {

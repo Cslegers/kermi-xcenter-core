@@ -6,6 +6,7 @@ device resolution and decoding are exercised too. Modbus runs on the same mock
 bus as the other tests. "pw-test" is not a real password.
 """
 
+import copy
 import json
 import logging
 from pathlib import Path
@@ -18,6 +19,7 @@ from kermi_xcenter_modbus.web_client import (
     HEATING_CURVE_OUTDOOR,
     NULL_DEVICE_ID,
     WebAuthError,
+    WebDatapoint,
     WebError,
 )
 from modbus_connection import ModbusProtocolError
@@ -27,6 +29,7 @@ import voluptuous as vol
 
 from homeassistant.components.kermi_xcenter import diagnostics
 from homeassistant.components.kermi_xcenter.const import (
+    CONF_WEB_CONTROLS,
     CONF_WEB_ENABLED,
     CONF_WEB_HIGH_RESOLUTION_POWER,
     CONF_WEB_PASSWORD,
@@ -36,7 +39,7 @@ from homeassistant.components.kermi_xcenter.const import (
     WEB_MIN_SCAN_INTERVAL,
     WEB_SCAN_INTERVAL,
 )
-from homeassistant.components.kermi_xcenter.sensor import WEB_SENSORS
+from homeassistant.components.kermi_xcenter.sensor import WEB_EXTRA_SENSORS, WEB_SENSORS
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import (
     CONF_HOST,
@@ -124,6 +127,24 @@ def _web_values() -> dict[tuple[str, str], Any]:
     }
 
 
+CATALOGUE = {
+    0: [WebDatapoint(web_client.DP_GLOBAL_ALARM, "GlobalAlarmFlag", "Alarmzustand")],
+    95: [
+        WebDatapoint(
+            web_client.DP_ERROR_SETPOINT_HEATING,
+            "BufferSystem_ErrorSetpointHeating",
+            "Störsollwert Heizen",
+        )
+    ],
+    97: [
+        WebDatapoint(
+            web_client.DP_THERMAL_POWER, "Rubin_CurrentOutputCapacity", "", "kW"
+        ),
+        WebDatapoint("dp-serial", None, "Seriennummer"),
+    ],
+}
+
+
 class FakeWebClient:
     """Stands in for XCenterWebClient: same reads, no network."""
 
@@ -131,9 +152,14 @@ class FakeWebClient:
     values: ClassVar[dict[tuple[str, str], Any]] = {}
     password: ClassVar[str] = PASSWORD
     unreachable: ClassVar[bool] = False
+    refuse_writes: ClassVar[bool] = False
+    written: ClassVar[list[tuple[str, Any]]] = []
 
-    def __init__(self, _session: Any, host: str, password: str) -> None:
+    def __init__(
+        self, _session: Any, host: str, password: str, *, allow_writes: bool = False
+    ) -> None:
         """Remember the address and password like the real client."""
+        self.allow_writes = allow_writes
         self.host = host
         self._password = password
         self.calls: list[str] = []
@@ -153,10 +179,33 @@ class FakeWebClient:
         self._check()
         return [
             {"DeviceId": NULL_DEVICE_ID, "Address": None},
-            {"DeviceId": HEAT_PUMP_ID, "Address": 40},
-            {"DeviceId": CIRCUIT_ID, "Address": 50},
-            {"DeviceId": "id-51", "Address": 51},
+            {"DeviceId": HEAT_PUMP_ID, "Address": 40, "DeviceType": 97},
+            {"DeviceId": CIRCUIT_ID, "Address": 50, "DeviceType": 95},
+            {"DeviceId": "id-51", "Address": 51, "DeviceType": 95},
         ]
+
+    async def async_get_datapoints(self, device_type: int) -> list[WebDatapoint]:
+        """Return the datapoints listed for a type of device."""
+        self.calls.append("GetConfigsByDeviceType")
+        self._check()
+        return CATALOGUE[device_type]
+
+    async def async_get_user_level(self) -> int:
+        """Return the access level of the owner's login."""
+        self._check()
+        return 20
+
+    async def async_write_control(
+        self, device_id: str, control: Any, value: Any
+    ) -> None:
+        """Take the value, unless told to refuse."""
+        assert self.allow_writes
+        self._check()
+        if FakeWebClient.refuse_writes:
+            message = "Datapoint/WriteValues: refused"
+            raise WebError(message)
+        FakeWebClient.written.append((control.key, value))
+        FakeWebClient.values[(device_id, control.config_id)] = value
 
     async def async_read_values(
         self, device_id: str, config_ids: Any
@@ -180,6 +229,8 @@ def fake_web() -> type[FakeWebClient]:
     FakeWebClient.values = _web_values()
     FakeWebClient.password = PASSWORD
     FakeWebClient.unreachable = False
+    FakeWebClient.refuse_writes = False
+    FakeWebClient.written = []
     with (
         patch("homeassistant.components.kermi_xcenter.XCenterWebClient", FakeWebClient),
         patch(
@@ -524,7 +575,7 @@ async def test_options_store_a_checked_password(
         },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.options == WEB_POWER_ON
+    assert entry.options == {**WEB_POWER_ON, CONF_WEB_CONTROLS: False}
 
 
 @pytest.mark.parametrize(
@@ -571,7 +622,7 @@ async def test_options_empty_password_keeps_stored_one(
         {CONF_WEB_ENABLED: True, CONF_WEB_HIGH_RESOLUTION_POWER: True},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.options == WEB_POWER_ON
+    assert entry.options == {**WEB_POWER_ON, CONF_WEB_CONTROLS: False}
 
 
 async def test_options_switching_off_forgets_password(
@@ -721,3 +772,140 @@ async def test_diagnostics_show_raw_web_values_without_password(
     assert raw["error_setpoint_heating"] == "Lesen nicht erlaubt"
     assert result["modules"]["storage_heating"]["serves_heating_circuit"] is True
     assert result["modules"]["storage_hot_water"]["serves_hot_water"] is True
+
+
+async def test_diagnostics_list_what_the_controller_offers(
+    hass: HomeAssistant, bus: MockModbusConnection
+) -> None:
+    """The catalogue names every datapoint, with values that are safe to share."""
+    entry = await _async_setup(hass, bus, WEB_ON)
+    result = await diagnostics.async_get_config_entry_diagnostics(hass, entry)
+    catalogue = result["web"]["catalogue"]
+    _, heat_pump, circuit, _ = catalogue["devices"]
+    power, serial = heat_pump["datapoints"]
+    assert power["well_known_name"] == "Rubin_CurrentOutputCapacity"
+    assert power["value"] == FakeWebClient.values[(HEAT_PUMP_ID, power["config_id"])]
+    assert "value" not in serial
+    assert circuit["datapoints"][0]["value"] == "<text>"
+    assert "compressor_block_state" in catalogue["used_but_not_listed"]
+    assert "thermal_power" not in catalogue["used_but_not_listed"]
+
+
+async def test_polling_lists_datapoints_once(
+    hass: HomeAssistant, bus: MockModbusConnection, fake_web: type[FakeWebClient]
+) -> None:
+    """The first read looks the datapoints up; later ones do not."""
+    entry = await _async_setup(hass, bus, WEB_ON)
+    calls = fake_web.instances[-1].calls
+    listed = calls.count("GetConfigsByDeviceType")
+    assert listed == len(CATALOGUE)
+    await entry.runtime_data.web.async_refresh()
+    assert calls.count("GetConfigsByDeviceType") == listed
+
+
+async def test_diagnostics_survive_an_unreachable_web_interface(
+    hass: HomeAssistant, bus: MockModbusConnection, fake_web: type[FakeWebClient]
+) -> None:
+    """The rest of the download does not depend on the catalogue."""
+    entry = await _async_setup(hass, bus, WEB_ON)
+    fake_web.unreachable = True
+    result = await diagnostics.async_get_config_entry_diagnostics(hass, entry)
+    assert "timed out" in result["web"]["catalogue"]["error"]
+    assert result["web"]["raw"] is not None
+
+
+# -- values that exist only where the controller lists them ------------------
+
+
+@pytest.fixture
+def rubin(fake_web: type[FakeWebClient]) -> Any:
+    """Serve some datapoints of an x-change dynamic pro and its fresh water station."""
+    listing = {
+        97: [
+            ("Rubin_IsDefrostingState", "Abtauen", True),
+            ("Rubin_RequestedPowerHeating", "Leistungsanforderung Heizen", 2.9),
+            (None, "Anzahl der Verdichterstarts", 2689),
+            (None, "B12 - Heißgastemperatur", 61.6),
+            (None, "Blockierung nach Abtauung", True),
+        ],
+        0: [("DH_SmartGridState", "SmartGrid State", 2)],
+        104: [(None, "Wärmemenge", 7745), (None, "Status Zirkulationspumpe", 0)],
+    }
+    device_ids = {97: HEAT_PUMP_ID, 0: NULL_DEVICE_ID, 104: "id-1"}
+    catalogue = copy.copy(CATALOGUE)
+    fake_web.values.pop((HEAT_PUMP_ID, web_client.DP_COMPRESSOR_BLOCK_STATE))
+    for kind, items in listing.items():
+        catalogue[kind] = [WebDatapoint(name, wkn, name) for wkn, name, _ in items]
+        for _, name, value in items:
+            fake_web.values[(device_ids[kind], name.lower())] = value
+            fake_web.values[(device_ids[kind], name)] = value
+    devices = FakeWebClient.async_get_devices
+
+    async def with_station(self: FakeWebClient) -> list[dict[str, Any]]:
+        station = {"DeviceId": "id-1", "Address": 1, "DeviceType": 104}
+        return [*await devices(self), station]
+
+    with (
+        patch.dict(CATALOGUE, catalogue),
+        patch.object(FakeWebClient, "async_get_devices", with_station),
+    ):
+        yield fake_web
+
+
+@pytest.mark.usefixtures("rubin")
+async def test_extra_entities_appear_after_the_first_read(
+    hass: HomeAssistant, bus: MockModbusConnection
+) -> None:
+    """Listed values become entities, on the device they belong to."""
+    entry = await _async_setup(hass, bus, WEB_ON)
+    assert _state(hass, entry, "web_requested_power_heating") == "2.9"
+    assert _state(hass, entry, "web_compressor_starts") == "2689.0"
+    assert _state(hass, entry, "web_smart_grid_state") == "normal"
+    assert _state(hass, entry, "web_compressor_block_state") == "after_defrost"
+    assert _state(hass, entry, "web_fresh_water_heat") == "7745.0"
+
+    registry = er.async_get(hass)
+
+    def entity(platform: str, key: str) -> er.RegistryEntry | None:
+        entity_id = registry.async_get_entity_id(
+            platform, DOMAIN, f"{entry.entry_id}_{key}"
+        )
+        return None if entity_id is None else registry.async_get(entity_id)
+
+    defrosting = entity("binary_sensor", "web_defrosting")
+    assert hass.states.get(defrosting.entity_id).state == "on"
+    pump = entity("binary_sensor", "web_fresh_water_circulation_pump")
+    assert hass.states.get(pump.entity_id).state == "off"
+    heat = entity("sensor", "web_fresh_water_heat")
+    assert heat.device_id == pump.device_id != defrosting.device_id
+    # Refrigerant values are opt-in; what is not listed does not exist.
+    hot_gas = entity("sensor", "web_hot_gas_temperature")
+    assert hot_gas.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    assert entity("sensor", "web_suction_temperature") is None
+
+
+async def test_no_extra_entities_where_none_are_listed(
+    hass: HomeAssistant, bus: MockModbusConnection
+) -> None:
+    """A controller without these datapoints gets no dead entities."""
+    entry = await _async_setup(hass, bus, WEB_ON)
+    keys = {
+        item.unique_id.removeprefix(f"{entry.entry_id}_")
+        for item in er.async_entries_for_config_entry(
+            er.async_get(hass), entry.entry_id
+        )
+    }
+    assert not keys & {description.key for description in WEB_EXTRA_SENSORS}
+
+
+@pytest.mark.usefixtures("rubin")
+async def test_extra_entities_wait_for_an_unreachable_web_interface(
+    hass: HomeAssistant, bus: MockModbusConnection
+) -> None:
+    """Nothing is lost when the web interface answers only later."""
+    FakeWebClient.unreachable = True
+    entry = await _async_setup(hass, bus, WEB_ON)
+    FakeWebClient.unreachable = False
+    await entry.runtime_data.web.async_refresh()
+    await hass.async_block_till_done()
+    assert _state(hass, entry, "web_compressor_starts") == "2689.0"

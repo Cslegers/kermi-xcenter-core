@@ -1,6 +1,7 @@
 {
   "domain": "kermi_xcenter",
   "name": "Kermi x-center",
+  "after_dependencies": ["recorder"],
   "codeowners": ["@Cslegers"],
   "config_flow": true,
   "dependencies": ["modbus"],
